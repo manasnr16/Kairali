@@ -1,9 +1,9 @@
 import React, { useContext } from "react";
-import { useParams, Link } from "react-router";
+import { useParams, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FaHeart, FaEnvelope, FaPhone } from "react-icons/fa";
 import axiosInstance from "../Axios Instance/axios";
 import RelatedProfiles from "./RelatedProfiles";
+import ProfilePreview from "./ProfilePreview";
 import Loader from "./Loader2";
 import Swal from "sweetalert2";
 import { AuthContext } from "../Contex/AuthProvider";
@@ -11,6 +11,7 @@ import { AuthContext } from "../Contex/AuthProvider";
 
 const BiodataDetails = () => {
   const { biodataId } = useParams();
+  const navigate = useNavigate();
   const { user , authUser } = useContext(AuthContext);
 
   const Authemail = user?.email ;
@@ -60,10 +61,6 @@ const BiodataDetails = () => {
     }
   };
 
-  // const handleRequestContact = (bioId) => {
-  //   navigate(`/checkout/${bioId}`);
-  // };
-
   if (isLoading)
     return <Loader></Loader>
   if (isError || !biodata)
@@ -74,132 +71,19 @@ const BiodataDetails = () => {
     );
 
   return (
-    <div className="min-h-screen bg-cream pt-12 pb-20 overflow-hidden">
-      <div className="max-w-7xl mx-auto grid md:grid-cols-2 gap-6 p-4 md:h-[100vh]">
-
-        {/* Left: Fixed Image */}
-        <div className="h-auto md:h-[100vh] md:sticky md:top-0 mt-12 md:mt-0 overflow-hidden rounded-xl">
-          <img
-            src={biodata.profileImage}
-            alt="Profile"
-            className="w-full h-auto md:h-full object-cover rounded-xl"
-          />
-        </div>
-
-        {/* Right: Scrollable Content */}
-        <div className="overflow-visible pt-6 pb-16 px-1 md:overflow-y-auto md:h-[100vh] md:pt-12 md:pr-3 hide-scrollbar">
-          <h1 className="text-3xl subtitle-font font-bold text-[#2B211C] uppercase">
-            {biodata.name}
-          </h1>
-
-          <div className="flex flex-wrap gap-3 mt-4">
-            <div className="bg-sand text-ink px-3 py-1 rounded-full text-sm">
-              District: {biodata.presentDivision}
-            </div>
-            <div className="bg-gold/20 text-maroon-dark px-3 py-1 rounded-full text-sm">
-              Age: {biodata.age}
-            </div>
-            <div className="bg-forest/10 text-forest px-3 py-1 rounded-full text-sm">
-              Height: {biodata.height} ft
-            </div>
-            <div className="bg-maroon/10 text-maroon px-3 py-1 rounded-full text-sm">
-              Profession: {biodata.occupation}
-            </div>
-          </div>
-
-          {/* Intro */}
-          <div className="mt-6 text-gray-700 text-sm leading-relaxed">
-            <p>
-              Hi, I'm <strong>{biodata.name}</strong>. I'm currently working as a{" "}
-              <strong>{biodata.occupation}</strong>. I belong to a{" "}
-              <strong>{biodata.race}</strong> background and live in{" "}
-              <strong>{biodata.presentDivision}</strong>. I'm looking for a
-              partner aged around{" "}
-              <strong>{biodata.expectedPartnerAge}</strong>.
-            </p>
-          </div>
-
-          {/* Photo Gallery */}
-          <div className="mt-6">
-            <h3 className="font-semibold text-lg mb-2 text-gray-700">
-              Photo Gallery
-            </h3>
-            <div className="flex flex-wrap gap-3">
-              {(biodata.images?.length ? biodata.images : [biodata.profileImage]).map((src, i) => (
-                <a key={src + i} href={src} target="_blank" rel="noreferrer">
-                  <img
-                    src={src}
-                    className="w-20 h-20 rounded-md object-cover"
-                    alt={`Gallery ${i + 1}`}
-                  />
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {/* Contact Info */}
-          <div className="mt-6">
-            <h3 className="font-semibold text-lg mb-2 text-gray-700">
-              Contact Info
-            </h3>
-            {authUser.isPremium  ? (
-              <div>
-                <p className="flex items-center gap-2 text-forest">
-                  <FaPhone /> {biodata.mobile}
-                </p>
-                <p className="flex items-center gap-2 text-forest">
-                  <FaEnvelope /> {biodata.email}
-                </p>
-              </div>
-            ) : (
-              <p className="text-red-500">
-                Contact info is available only for premium members.
-              </p>
-            )}
-          </div>
-
-          {/* Personal Info */}
-          <h3 className="font-semibold text-lg my-4 text-gray-700">Personal Information</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-ink">
-            <p><strong>Father's Name:</strong> {biodata.fatherName}</p>
-            <p><strong>Mother's Name:</strong> {biodata.motherName}</p>
-            <p><strong>Date of Birth:</strong> {biodata.dob}</p>
-            <p><strong>Weight:</strong> {biodata.weight} kg</p>
-            <p><strong>Permanent District:</strong> {biodata.permanentDivision}</p>
-            <p><strong >Bio ID:</strong> #{biodata.bioId}</p>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <button
-              onClick={() => handleFavourite(biodata)}
-              className="bg-maroon hover:bg-maroon-dark text-white px-6 py-2 rounded-lg flex items-center justify-center gap-2"
-            >
-              <FaHeart /> Add to Favourites
-            </button>
-            { !authUser.isPremium  && (
-              <Link
-                to={`/checkout/${biodata.bioId}`}
-                className=""
-              >
-                <button className="bg-maroon hover:bg-maroon-dark w-full text-white px-6 py-2 rounded-lg">
-                  Request Contact Info
-                </button>
-              </Link>
-
-            )}
-          </div>
-
-          {/* Related Profiles */}
-          <div className="mt-10">
-            <h2 className="text-xl font-semibold mb-4 text-gray-700">RELATED PROFILES</h2>
-            <div className="grid grid-cols-1    gap-4">
-              <RelatedProfiles />
-            </div>
-          </div>
+    <ProfilePreview
+      biodata={biodata}
+      isPremiumViewer={!!authUser?.isPremium}
+      onFavourite={handleFavourite}
+      onRequestContact={(b) => navigate(`/checkout/${b.bioId}`)}
+    >
+      <div className="mt-10">
+        <h2 className="text-xl font-semibold mb-4 text-gray-700">RELATED PROFILES</h2>
+        <div className="grid grid-cols-1 gap-4">
+          <RelatedProfiles />
         </div>
       </div>
-    </div>
+    </ProfilePreview>
   );
 };
 

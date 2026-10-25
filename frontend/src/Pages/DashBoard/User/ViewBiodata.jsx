@@ -134,7 +134,7 @@ const ViewBiodata = () => {
               </div>
               <p className="text-gray-500 mt-1 text-sm sm:text-base">
                 {biodata?.age ? `${biodata.age} yrs` : ''}
-                {biodata?.height ? ` • ${biodata.height} ft` : ''}
+                {biodata?.height ? ` • ${biodata.height}` : ''}
                 {biodata?.occupation ? ` • ${biodata.occupation}` : ''}
                 {biodata?.presentDivision ? ` • ${biodata.presentDivision}` : ''}
               </p>
@@ -188,24 +188,45 @@ const ViewBiodata = () => {
           <DetailRow icon={<FaVenusMars />} label="Biodata Type" value={biodata?.biodataType} />
           <DetailRow icon={<FaBirthdayCake />} label="Date of Birth" value={biodata?.dob} />
           <DetailRow icon={<FaBirthdayCake />} label="Age" value={biodata?.age ? `${biodata.age} years` : null} />
-          <DetailRow icon={<FaRulerVertical />} label="Height" value={biodata?.height ? `${biodata.height} ft` : null} />
+          <DetailRow icon={<FaRulerVertical />} label="Height" value={biodata?.height || null} />
           <DetailRow icon={<FaWeight />} label="Weight" value={biodata?.weight ? `${biodata.weight} kg` : null} />
           <DetailRow icon={<FaBriefcase />} label="Profession" value={biodata?.occupation} />
+          <DetailRow icon={<FaVenusMars />} label="Marital Status" value={biodata?.maritalStatus} />
+          <DetailRow icon={<FaVenusMars />} label="Mother Tongue" value={biodata?.motherTongue} />
+          <DetailRow icon={<FaVenusMars />} label="Religion" value={biodata?.religion} />
+          <DetailRow icon={<FaVenusMars />} label="Complexion" value={biodata?.race} />
         </SectionCard>
 
         <SectionCard title="Family Details">
           <DetailRow icon={<FaUsers />} label="Father's Name" value={biodata?.fatherName} />
           <DetailRow icon={<FaUsers />} label="Mother's Name" value={biodata?.motherName} />
-          <DetailRow icon={<FaUsers />} label="Race / Community" value={biodata?.race} />
+          <DetailRow icon={<FaUsers />} label="Community" value={biodata?.community} />
         </SectionCard>
 
         <SectionCard title="Location Details">
-          <DetailRow icon={<FaMapMarkerAlt />} label="Permanent District" value={biodata?.permanentDivision} />
-          <DetailRow icon={<FaMapMarkerAlt />} label="Current District" value={biodata?.presentDivision} />
+          <DetailRow
+            icon={<FaMapMarkerAlt />}
+            label="Native Location"
+            value={[biodata?.nativeCity, biodata?.nativeState, biodata?.nativeCountry].filter(Boolean).join(', ') || biodata?.permanentDivision}
+          />
+          <DetailRow
+            icon={<FaMapMarkerAlt />}
+            label="Current Residence"
+            value={[biodata?.currentCity, biodata?.currentState, biodata?.currentCountry].filter(Boolean).join(', ') || biodata?.presentDivision}
+          />
+          <DetailRow icon={<FaMapMarkerAlt />} label="Residence Status" value={biodata?.residenceClassification} />
         </SectionCard>
 
         <SectionCard title="Partner Preferences">
-          <DetailRow icon={<FaBirthdayCake />} label="Preferred Age" value={biodata?.expectedPartnerAge} />
+          <DetailRow
+            icon={<FaBirthdayCake />}
+            label="Preferred Age"
+            value={
+              biodata?.preferredAgeMin || biodata?.preferredAgeMax
+                ? `${biodata?.preferredAgeMin || '?'} - ${biodata?.preferredAgeMax || '?'}`
+                : biodata?.expectedPartnerAge
+            }
+          />
         </SectionCard>
 
         <SectionCard title="Contact Details">

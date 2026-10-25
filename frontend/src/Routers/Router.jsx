@@ -42,6 +42,7 @@ import AdminPanelLayout from "../Pages/AdminPanel/AdminPanelLayout";
 import AdminStatsPage from "../Pages/AdminPanel/AdminStatsPage";
 import AdminProfilesPage from "../Pages/AdminPanel/AdminProfilesPage";
 import AdminAddProfilePage from "../Pages/AdminPanel/AdminAddProfilePage";
+import AdminEditProfilePage from "../Pages/AdminPanel/AdminEditProfilePage";
 
 
 
@@ -201,6 +202,10 @@ export const router = createBrowserRouter([
           {
             path: "profiles/new",
             element: <AdminAddProfilePage />,
+          },
+          {
+            path: "profiles/:id/edit",
+            element: <AdminEditProfilePage />,
           },
         ],
       },

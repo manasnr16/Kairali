@@ -1,72 +1,59 @@
 import { useContext, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { AuthContext } from '../../../Contex/AuthProvider';
 import axiosInstance from '../../../Axios Instance/axios';
 import Swal from 'sweetalert2';
 import { useDashboardStats } from '../../../Utils/Utils';
-
-import ProfileImagesField from '../../../Components/ProfileImagesField';
-import { DIVISIONS as divisions, HEIGHT_RANGES, WEIGHT_RANGES, OCCUPATIONS, RACES, IMAGE_RULES } from '../../../data/biodataOptions';
+import ProfileFormLayout from '../../../Components/ProfileForm/ProfileFormLayout';
+import { biodataToFormValues } from '../../../Components/ProfileForm/useProfileForm';
+import { deriveDivision } from '../../../data/locationService';
 
 const EditBiodata = () => {
   const { uploadImage, uploading, user, biodata, refetchBiodata } = useContext(AuthContext);
   const { contactRequests } = useDashboardStats();
   const [isEditing, setIsEditing] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm({ defaultValues: { images: [] } });
-
-  const images = watch('images') || [];
-  const heightValue = watch('height');
-  const weightValue = watch('weight');
-  // Profiles created before the gallery existed only have one photo; let them
-  // keep editing without being forced to add more.
-  const minImages = isEditing && (biodata?.images?.length || 0) < IMAGE_RULES.min ? 1 : IMAGE_RULES.min;
-
-  useEffect(() => {
-    register('images', {
-      validate: (value) =>
-        (value?.length || 0) >= minImages || `Upload at least ${minImages} image${minImages === 1 ? '' : 's'}.`,
-    });
-  }, [register, minImages]);
+  const [initialValues, setInitialValues] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const fetchBiodata = async () => {
       try {
         const res = await axiosInstance.get(`/biodata?email=${user?.email}`);
         if (res.data?.success) {
-          const bio = res.data.data;
           setIsEditing(true);
-          Object.keys(bio).forEach((key) => {
-            if (key !== '_id' && key !== 'email' && key !== 'images') {
-              setValue(key, bio[key]);
-            }
-          });
-          const gallery = bio.images?.length ? bio.images : bio.profileImage ? [bio.profileImage] : [];
-          setValue('images', gallery);
+          setInitialValues(biodataToFormValues(res.data.data));
+        } else {
+          setIsEditing(false);
+          setInitialValues({});
         }
       } catch {
         setIsEditing(false);
+        setInitialValues({});
       }
     };
 
     if (user?.email) fetchBiodata();
-  }, [user, setValue]);
+  }, [user]);
 
-  const handleImagesChange = (urls) => {
-    setValue('images', urls, { shouldValidate: true });
-    setValue('profileImage', urls[0] || '');
-  };
-
-  const onSubmit = async (data) => {
+  const onSave = async ({ values }) => {
     if (!user?.email) return;
+    setSubmitting(true);
 
-    data.email = user.email;
+    const data = {
+      ...values,
+      email: user.email,
+      profileImage: values.images?.[0] || '',
+      permanentDivision: deriveDivision({
+        country: values.nativeCountry, state: values.nativeState, district: values.nativeDistrict, city: values.nativeCity,
+      }),
+      presentDivision: deriveDivision({
+        country: values.currentCountry, state: values.currentState, district: values.currentDistrict, city: values.currentCity,
+      }),
+      expectedPartnerAge: values.preferredAgeMin,
+    };
+    // These are only used to drive the feet/inches selectors, not stored directly.
+    delete data.heightFeet;
+    delete data.heightInches;
+
     const updateName = { name: data.name };
 
     try {
@@ -111,8 +98,14 @@ const EditBiodata = () => {
         title: 'Oops...',
         text: message,
       });
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  if (!initialValues) {
+    return <div className="px-4 sm:px-6 md:px-8 py-10 text-center text-gray-500">Loading…</div>;
+  }
 
   return (
     <div className="px-4 sm:px-6 md:px-8 py-10">
@@ -120,290 +113,14 @@ const EditBiodata = () => {
         {isEditing ? 'Edit Your Biodata' : 'Create Your Biodata'}
       </h2>
 
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid grid-cols-1 md:grid-cols-2 gap-6 text-gray-700"
-        noValidate
-      >
-        {/* Biodata Type */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Biodata Type *</label>
-          <div className="flex gap-6">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                value="Male"
-                {...register('biodataType', { required: true })}
-                className="accent-maroon"
-              />
-              <span>Male</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                value="Female"
-                {...register('biodataType', { required: true })}
-                className="accent-maroon"
-              />
-              <span>Female</span>
-            </label>
-          </div>
-          {errors.biodataType && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Name */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Name *</label>
-          <input
-            {...register('name', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.name ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="Your full name"
-          />
-          {errors.name && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Images */}
-        <div className="md:col-span-2">
-          <label className="block mb-2 font-medium text-gray-700">
-            Profile Images ({minImages === IMAGE_RULES.max ? IMAGE_RULES.max : `${minImages}-${IMAGE_RULES.max}`}) *
-          </label>
-          <ProfileImagesField
-            images={images}
-            uploadImage={uploadImage}
-            uploading={uploading}
-            minImages={minImages}
-            onChange={handleImagesChange}
-          />
-          {errors.images && <p className="text-red-500 text-xs mt-1">{errors.images.message}</p>}
-        </div>
-
-        {/* Mobile */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Mobile Number *</label>
-          <input
-            {...register('mobile', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.mobile ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="e.g. +91XXXXXXXXXX"
-          />
-          {errors.mobile && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Date of Birth */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Date of Birth *</label>
-          <input
-            type="date"
-            {...register('dob', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.dob ? 'border-red-500' : 'border-gray-300'
-            }`}
-          />
-          {errors.dob && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Height */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Height (ft) *</label>
-          <select
-            {...register('height', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.height ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select height range</option>
-            {heightValue && !HEIGHT_RANGES.includes(heightValue) && (
-              <option value={heightValue}>{heightValue} (current)</option>
-            )}
-            {HEIGHT_RANGES.map((h) => (
-              <option key={h} value={h}>{h}</option>
-            ))}
-          </select>
-          {errors.height && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Weight */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Weight (kg) *</label>
-          <select
-            {...register('weight', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.weight ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select weight range</option>
-            {weightValue && !WEIGHT_RANGES.includes(weightValue) && (
-              <option value={weightValue}>{weightValue} (current)</option>
-            )}
-            {WEIGHT_RANGES.map((w) => (
-              <option key={w} value={w}>{w}</option>
-            ))}
-          </select>
-          {errors.weight && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Age */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Age *</label>
-          <input
-            type="number"
-            {...register('age', { required: true, min: 18 })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.age ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="Your age"
-          />
-          {errors.age && <p className="text-red-500 text-xs mt-1">Please enter a valid age.</p>}
-        </div>
-
-        {/* Occupation */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Profession *</label>
-          <select
-            {...register('occupation', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.occupation ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select occupation</option>
-            {OCCUPATIONS.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-          {errors.occupation && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Race */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Race (Skin Color) *</label>
-          <select
-            {...register('race', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.race ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select skin color</option>
-            {RACES.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-          {errors.race && <p className="text-red-500 text-xs mt-1">This field is required.</p>}
-        </div>
-
-        {/* Father's Name */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Father's Name *</label>
-          <input
-            {...register('fatherName', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.fatherName ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="Father's full name"
-          />
-          {errors.fatherName && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Mother's Name */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Mother's Name *</label>
-          <input
-            {...register('motherName', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.motherName ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="Mother's full name"
-          />
-          {errors.motherName && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Permanent Division */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Permanent District *</label>
-          <select
-            {...register('permanentDivision', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.permanentDivision ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select district</option>
-            {divisions.map((div) => (
-              <option key={div} value={div}>
-                {div}
-              </option>
-            ))}
-          </select>
-          {errors.permanentDivision && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Present Division */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Current District *</label>
-          <select
-            {...register('presentDivision', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.presentDivision ? 'border-red-500' : 'border-gray-300'
-            }`}
-          >
-            <option value="">Select district</option>
-            {divisions.map((div) => (
-              <option key={div} value={div}>
-                {div}
-              </option>
-            ))}
-          </select>
-          {errors.presentDivision && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Expected Partner Age */}
-        <div>
-          <label className="block mb-2 font-medium text-gray-700">Preferred Age *</label>
-          <input
-            type="number"
-            {...register('expectedPartnerAge', { required: true })}
-            className={`w-full p-3 rounded border focus:outline-none focus:ring-2 focus:ring-gold ${
-              errors.expectedPartnerAge ? 'border-red-500' : 'border-gray-300'
-            }`}
-            placeholder="Expected age"
-          />
-          {errors.expectedPartnerAge && (
-            <p className="text-red-500 text-xs mt-1">This field is required.</p>
-          )}
-        </div>
-
-        {/* Contact Email - Readonly */}
-        <div className="md:col-span-2">
-          <label className="block mb-2 font-medium text-gray-700">Contact Email</label>
-          <input
-            type="email"
-            readOnly
-            value={user?.email || ''}
-            className="w-full p-3 rounded border bg-gray-100 cursor-not-allowed"
-          />
-        </div>
-
-        {/* Submit button */}
-        <div className="md:col-span-2 text-center mt-6">
-          <button
-            type="submit"
-            className="px-8 py-3 bg-gradient-to-r from-maroon to-gold text-white rounded-lg font-semibold hover:opacity-90 transition"
-          >
-            {isEditing ? 'Update Biodata' : 'Save And Publish Now'}
-          </button>
-        </div>
-      </form>
+      <ProfileFormLayout
+        mode="member"
+        initialValues={initialValues}
+        uploadImage={uploadImage}
+        uploading={uploading}
+        submitting={submitting}
+        onSave={onSave}
+      />
     </div>
   );
 };

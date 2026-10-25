@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import { toast } from "react-toastify";
 import { Link } from "react-router";
-import { FaCrown, FaArchive, FaBan, FaUndo, FaSearch, FaUserPlus } from "react-icons/fa";
+import { FaCrown, FaArchive, FaBan, FaUndo, FaSearch, FaUserPlus, FaEdit } from "react-icons/fa";
 import adminAxios from "../../Axios Instance/adminAxios";
 
 const emptyFilters = {
@@ -18,6 +18,7 @@ const emptyFilters = {
 
 const STATUS_BADGE = {
   active: "bg-forest/10 text-forest",
+  draft: "bg-gray-200 text-gray-600",
   archived: "bg-gold/20 text-gold-dark",
   blacklisted: "bg-maroon/10 text-maroon",
 };
@@ -123,6 +124,7 @@ const AdminProfilesPage = () => {
         >
           <option value="">All Statuses</option>
           <option value="active">Active</option>
+          <option value="draft">Draft</option>
           <option value="archived">Archived</option>
           <option value="blacklisted">Blacklisted</option>
         </select>
@@ -225,7 +227,14 @@ const AdminProfilesPage = () => {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">
-                      {p.status !== "active" && (
+                      <Link
+                        to={`/admin/dashboard/profiles/${p._id}/edit`}
+                        title={p.status === "draft" ? "Resume editing this draft" : "Edit profile"}
+                        className="p-2 rounded bg-sand text-ink hover:bg-sand/70"
+                      >
+                        <FaEdit size={12} />
+                      </Link>
+                      {p.status !== "draft" && p.status !== "active" && (
                         <button
                           onClick={() => updateStatus(p, "active", "Restore")}
                           title="Restore to active"
@@ -234,7 +243,7 @@ const AdminProfilesPage = () => {
                           <FaUndo size={12} />
                         </button>
                       )}
-                      {p.status !== "archived" && (
+                      {p.status !== "draft" && p.status !== "archived" && (
                         <button
                           onClick={() => updateStatus(p, "archived", "Archive")}
                           title="Archive"
@@ -243,7 +252,7 @@ const AdminProfilesPage = () => {
                           <FaArchive size={12} />
                         </button>
                       )}
-                      {p.status !== "blacklisted" && (
+                      {p.status !== "draft" && p.status !== "blacklisted" && (
                         <button
                           onClick={() => updateStatus(p, "blacklisted", "Blacklist")}
                           title="Blacklist"
@@ -291,13 +300,16 @@ const AdminProfilesPage = () => {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {p.status !== "active" && (
+                <Link to={`/admin/dashboard/profiles/${p._id}/edit`} className="flex-1 py-2 rounded bg-sand text-ink text-xs font-semibold text-center">
+                  {p.status === "draft" ? "Resume Draft" : "Edit"}
+                </Link>
+                {p.status !== "draft" && p.status !== "active" && (
                   <button onClick={() => updateStatus(p, "active", "Restore")} className="flex-1 py-2 rounded bg-forest/10 text-forest text-xs font-semibold">Restore</button>
                 )}
-                {p.status !== "archived" && (
+                {p.status !== "draft" && p.status !== "archived" && (
                   <button onClick={() => updateStatus(p, "archived", "Archive")} className="flex-1 py-2 rounded bg-gold/20 text-gold-dark text-xs font-semibold">Archive</button>
                 )}
-                {p.status !== "blacklisted" && (
+                {p.status !== "draft" && p.status !== "blacklisted" && (
                   <button onClick={() => updateStatus(p, "blacklisted", "Blacklist")} className="flex-1 py-2 rounded bg-maroon/10 text-maroon text-xs font-semibold">Blacklist</button>
                 )}
               </div>

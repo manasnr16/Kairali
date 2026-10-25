@@ -21,13 +21,49 @@ const biodataSchema = new mongoose.Schema(
     presentDivision: { type: String },
     expectedPartnerAge: { type: Number },
 
-    // Moderation — controlled exclusively via /admin routes.
-    // "active": visible everywhere (default). "archived": hidden from public
-    // search/detail but the owner keeps their account. "blacklisted": hidden
-    // everywhere and flagged for policy violations.
+    // --- Personal (added fields; all optional, legacy docs omit them) ---
+    maritalStatus: { type: String },
+    motherTongue: { type: String },
+    religion: { type: String },
+    community: { type: String },
+
+    // --- Education & Career ---
+    qualification: { type: String },
+    specialization: { type: String },
+    occupationCategory: { type: String },
+    employer: { type: String },
+    industry: { type: String },
+    employmentCountry: { type: String },
+    annualIncome: { type: Number },
+    incomeCurrency: { type: String },
+
+    // --- International location (native vs current residence) ---
+    nativeCountry: { type: String },
+    nativeState: { type: String },
+    nativeDistrict: { type: String },
+    nativeCity: { type: String },
+    currentCountry: { type: String },
+    currentState: { type: String },
+    currentDistrict: { type: String },
+    currentCity: { type: String },
+    residenceClassification: { type: String },
+
+    // --- Partner preferences ---
+    preferredAgeMin: { type: Number },
+    preferredAgeMax: { type: Number },
+    preferredCountries: { type: [String], default: [] },
+    preferredEducation: { type: String },
+    preferredOccupation: { type: String },
+    preferredMaritalStatus: { type: String },
+
+    // Moderation / lifecycle — controlled exclusively via /admin routes.
+    // "draft": admin-only, never returned by any public route. "active":
+    // visible everywhere (default for member self-submissions). "archived":
+    // hidden from public search/detail but the owner keeps their account.
+    // "blacklisted": hidden everywhere and flagged for policy violations.
     status: {
       type: String,
-      enum: ["active", "archived", "blacklisted"],
+      enum: ["active", "draft", "archived", "blacklisted"],
       default: "active",
       index: true,
     },
