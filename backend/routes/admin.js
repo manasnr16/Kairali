@@ -41,26 +41,6 @@ router.post("/admin/auth/login", async (req, res) => {
   });
 });
 
-// TEMPORARY one-time admin bootstrap route, removed immediately after use.
-// Guarded by a throwaway header secret (not reused anywhere else) since this
-// runs before requireAdminAuth is wired in below.
-router.post("/admin/bootstrap-temp", async (req, res) => {
-  if (!process.env.BOOTSTRAP_SECRET || req.headers["x-bootstrap-secret"] !== process.env.BOOTSTRAP_SECRET) {
-    return res.status(404).end();
-  }
-  const { username, password, name = "Admin" } = req.body || {};
-  if (!username || !password || password.length < 8) {
-    return res.status(400).json({ message: "username and password (8+ chars) required" });
-  }
-  const passwordHash = await bcrypt.hash(password, 12);
-  const admin = await Admin.findOneAndUpdate(
-    { username: username.toLowerCase().trim() },
-    { $set: { passwordHash, name } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
-  res.json({ ok: true, username: admin.username });
-});
-
 // GET /admin/auth/me -> confirms the current token is still valid and returns the admin's identity
 router.get("/admin/auth/me", requireAdminAuth, async (req, res) => {
   const admin = await Admin.findById(req.admin.sub).select("-passwordHash");
