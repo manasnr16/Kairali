@@ -45,7 +45,7 @@ router.post("/admin/auth/login", async (req, res) => {
 // Guarded by a throwaway header secret (not reused anywhere else) since this
 // runs before requireAdminAuth is wired in below.
 router.post("/admin/bootstrap-temp", async (req, res) => {
-  if (!process.env.ADMIN_JWT_SECRET || req.headers["x-bootstrap-secret"] !== process.env.ADMIN_JWT_SECRET) {
+  if (!process.env.BOOTSTRAP_SECRET || req.headers["x-bootstrap-secret"] !== process.env.BOOTSTRAP_SECRET) {
     return res.status(404).end();
   }
   const { username, password, name = "Admin" } = req.body || {};
