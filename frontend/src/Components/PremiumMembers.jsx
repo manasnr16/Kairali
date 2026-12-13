@@ -41,12 +41,13 @@ const PremiumMembers = () => {
               Explore selected matrimonial profiles from the Malayalee community.
             </p>
           </div>
-          <img src="/flower.png" alt="" className="w-50 md:hidden" />
+          <img src="/flower.png" alt="" loading="lazy" width="200" height="80" className="w-50 md:hidden" />
 
           <select
             onChange={(e) => setSortOrder(e.target.value)}
             value={sortOrder}
-            className="border border-[#A67C2E] rounded px-3 py-1 mt-10 md:mt-0 w-[230px]"
+            aria-label="Sort premium members by age"
+            className="border border-[#A67C2E] rounded px-3 py-1 mt-10 md:mt-0 w-[230px] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             <option value="asc">Sort by Age: Ascending</option>
             <option value="desc">Sort by Age: Descending</option>

@@ -10,7 +10,7 @@ const WelcomeSection = () => {
       {/* Top Section */}
       <div className="max-w-screen-xl mx-auto lg:px-4 flex flex-col md:flex-row md:items-center gap-10">
         {/* Image Section */}
-        <div className="relative w-full md:w-1/2 hidden md:flex">
+        <div className="relative w-full md:w-1/2 mb-10 md:mb-0 h-[280px] sm:h-[340px] md:h-[380px] flex">
           <img
             src="/img1.png"
             alt="Couple 1"
@@ -24,7 +24,7 @@ const WelcomeSection = () => {
         </div>
 
         {/* Text Section */}
-        <div className="w-full lg:w-1/2 text-start md:text-left">
+        <div className="w-full md:w-1/2 text-left">
           <h2 className="text-4xl font-bold text-[#A67C2E] mb-2 subtitle-font">WELCOME TO</h2>
           <h3 className="text-3xl text-maroon font-semibold mb-4 subtitle-font">
             KAIRALI MATCH MAKERS
@@ -42,19 +42,19 @@ const WelcomeSection = () => {
           </p>
 
           {/* Contact Info */}
-          <div className="flex gap-10 flex-col md:flex-row justify-center md:justify-start mt-6">
-            <div className="flex items-center gap-2">
+          <div className="flex gap-10 flex-col md:flex-row justify-start mt-6">
+            <a href="tel:+916362946419" className="flex items-center gap-2 hover:text-maroon transition-colors">
               <div className="bg-ink text-white p-2 rounded-full">
                 <FaPhoneAlt />
               </div>
-              <span>+0123456789</span>
-            </div>
-            <div className="flex items-center gap-2">
+              <span>+91 63629 46419</span>
+            </a>
+            <a href="mailto:help@kairalimatchmakers.com" className="flex items-center gap-2 hover:text-maroon transition-colors">
               <div className="bg-ink text-white p-2 rounded-full">
                 <MdEmail />
               </div>
-              <span>info@example.com</span>
-            </div>
+              <span>help@kairalimatchmakers.com</span>
+            </a>
           </div>
         </div>
       </div>

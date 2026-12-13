@@ -2,6 +2,7 @@ import React, { useContext, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { FaChartPie, FaUsers, FaUserPlus, FaSignOutAlt, FaBars, FaTimes, FaUserShield } from "react-icons/fa";
 import { AdminAuthContext } from "../../Contex/AdminAuthContext";
+import ScrollToTop from "../../Components/ScrollToTop";
 
 const navItems = [
   { to: "/admin/dashboard", label: "Dashboard", icon: FaChartPie, end: true },
@@ -63,6 +64,7 @@ const AdminPanelLayout = () => {
 
   return (
     <div className="min-h-screen bg-[#F5F1E9] flex">
+      <ScrollToTop />
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[#1B1512] shrink-0">{SidebarContent}</aside>
 

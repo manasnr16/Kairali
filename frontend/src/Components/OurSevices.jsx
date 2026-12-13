@@ -1,5 +1,6 @@
 import React from "react";
 import Slider from "react-slick";
+import { Link } from "react-router";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -7,52 +8,69 @@ import "slick-carousel/slick/slick-theme.css";
 const services = [
   {
     title: "Photo Gallery",
-    sub: "Explore Profiles",
+    sub: "Explore More...",
     image: "/img1.png",
     icon: "/photo-camera.png",
+    to: "/#featured-profiles",
   },
   {
     title: "Browse Profiles",
-    sub: "Explore Profiles",
+    sub: "Explore More...",
     image: "/img2.png",
     icon: "/user.png",
+    to: "/biodataspage",
   },
   {
     title: "Matrimony",
-    sub: "Explore Profiles",
+    sub: "Explore More...",
     image: "/img3.png",
     icon: "/gate.png",
+    to: "/biodataspage",
   },
   {
     title: "All Services",
-    sub: "Explore Profiles",
+    sub: "Explore More...",
     image: "/img4.png",
     icon: "/hall.png",
+    to: "/about",
   },
   {
     title: "Join Now",
     sub: "Start for free",
     image: "/img5.png",
     icon: "/couple.png",
+    to: "/registerpage",
+  },
+  {
+    title: "Celebrating Connections",
+    sub: "Explore More...",
+    image: "/img11.png",
+    icon: "/love-birds-outline.png",
+    noInvert: true,
+    to: "/blog",
   },
 ];
 
 const NextArrow = ({ onClick }) => (
-  <div
+  <button
+    type="button"
     onClick={onClick}
-    className="arrow next text-white text-xl absolute top-1/2 right-4 z-20 transform -translate-y-1/2 cursor-pointer"
+    aria-label="Next slide"
+    className="arrow next text-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
   >
     <FaArrowRight color="#7A1F2B" />
-  </div>
+  </button>
 );
 
 const PrevArrow = ({ onClick }) => (
-  <div
+  <button
+    type="button"
     onClick={onClick}
-    className="arrow prev text-white text-xl absolute top-1/2 left-4 z-20 transform -translate-y-1/2 cursor-pointer"
+    aria-label="Previous slide"
+    className="arrow prev text-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
   >
     <FaArrowLeft color="#7A1F2B" />
-  </div>
+  </button>
 );
 
 const OurServices = () => {
@@ -117,37 +135,40 @@ const OurServices = () => {
     <div className="bg-black py-16 text-white">
       <h2 className="text-center  subtitle-font text-[#C89B3C] ">Discover</h2>
       <h1 className="text-center text-3xl sm:text-4xl  font-bold subtitle-font text-[#C89B3C] ">Explore Kairali Match Makers</h1>
-      <img src="/flower.png" alt="" className="w-50 mx-auto mb-16" />
+      <img src="/flower.png" alt="" loading="lazy" width="200" height="80" className="w-50 mx-auto mb-16" />
 
       <div className="relative px-2 sm:px-4 md:px-10">
         <div className="pb-8">
           <Slider {...settings}>
             {services.map((item, i) => (
               <div key={i} className="px-2">
-                <div className="rounded-xl h-[320px] bg-center relative group overflow-hidden">
+                <Link
+                  to={item.to}
+                  className="block rounded-xl h-[320px] bg-center relative group overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                >
                   {/* Background Image with Zoom on Hover */}
                   <div
                     className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-110"
                     style={{ backgroundImage: `url(${item.image})` }}
                   ></div>
 
-                
-                  <div className="absolute inset-0 bg-black/50  rounded-xl transition-all duration-300 z-0"></div> 
+
+                  <div className="absolute inset-0 bg-black/50  rounded-xl transition-all duration-300 z-0"></div>
 
                   {/* Content */}
                   <div className="flex flex-col justify-center items-center p-6 text-center h-full relative z-10 transition-opacity duration-300 group-hover:opacity-0">
                     <img
                       src={item.icon}
-                      alt={item.title}
-                      className="w-20 mb-6 filter invert border-2 border-black rounded-3xl p-4"
+                      alt=""
+                      loading="lazy"
+                      width="80"
+                      height="80"
+                      className={`w-20 h-20 mb-6 filter ${item.noInvert ? "border-white" : "invert border-black"} border-2 rounded-3xl p-4`}
                     />
                     <h3 className="text-2xl subtitle-font font-bold">{item.title}</h3>
                     <p className="text-sm text-gray-300">{item.sub}</p>
                   </div>
-
-                  {/* Button */}
-                
-                </div>
+                </Link>
               </div>
             ))}
           </Slider>

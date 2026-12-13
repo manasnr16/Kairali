@@ -95,7 +95,7 @@ const TrustedSection = () => {
           We believe matrimonial relationships should begin with authenticity, respect and genuine intentions.
         </p>
         <div className="flex justify-center mt-4">
-          <img src="/flower.png" alt="decor" className="w-52" />
+          <img src="/flower.png" alt="" loading="lazy" width="208" height="80" className="w-52" />
         </div>
       </div>
 
@@ -103,11 +103,14 @@ const TrustedSection = () => {
         <Slider {...settings}>
           {testimonials.map((item, idx) => (
             <div key={idx} className="px-3">
-              <div className="bg-white rounded-xl border border-gray-200 p-6 text-center h-[300px] md:h-[280px] relative">
+              <div className="bg-white rounded-xl border border-gray-200 p-6 text-center min-h-[300px] md:min-h-[280px] relative">
                 <div className="w-24 h-24 mx-auto rounded-full overflow-hidden mb-4 relative">
                   <img
                     src={item.image}
                     alt={item.name}
+                    loading="lazy"
+                    width="96"
+                    height="96"
                     className="w-full h-full object-cover"
                   />
                   {/* Colored corners */}

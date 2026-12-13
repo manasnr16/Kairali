@@ -61,12 +61,12 @@ const Navbar = () => {
   // Plain nav links — shared between desktop bar and the mobile drawer.
   const primaryLinks = (
     <>
-      <NavLink to="/" onClick={handleLinkClick} className="block  py-2 hover:text-maroon">Home</NavLink>
-      <NavLink to="/biodataspage" onClick={handleLinkClick} className="block  py-2 hover:text-maroon">Find Matches</NavLink>
-      <NavLink to="/#featured-profiles" onClick={handleLinkClick} className="block  py-2 hover:text-maroon">Featured Profiles</NavLink>
-      <NavLink to="/blog" onClick={handleLinkClick} className="block py-2 hover:text-maroon">Success Stories</NavLink>
-      <NavLink to="/about" onClick={handleLinkClick} className="block  py-2 hover:text-maroon">About Us</NavLink>
-      <NavLink to="/contact" onClick={handleLinkClick} className="block py-2 hover:text-maroon">Contact</NavLink>
+      <NavLink to="/" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Home</NavLink>
+      <NavLink to="/biodataspage" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Find Matches</NavLink>
+      <NavLink to="/#featured-profiles" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Featured Profiles</NavLink>
+      <NavLink to="/blog" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Success Stories</NavLink>
+      <NavLink to="/about" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">About Us</NavLink>
+      <NavLink to="/contact" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Contact</NavLink>
     </>
   );
 
@@ -136,7 +136,7 @@ const Navbar = () => {
             ) : (
               <Link
                 to="/loginpage"
-                className="bg-maroon hover:bg-maroon-dark text-white px-4 py-2 rounded-3xl mt-2 md:mt-0 text-center"
+                className="bg-maroon hover:bg-maroon-dark text-white px-4 py-2 rounded-3xl text-center focus-visible:outline-2 focus-visible:outline-gold"
               >
                 Log In
               </Link>
@@ -147,7 +147,10 @@ const Navbar = () => {
           <div className="md:hidden">
             <button
               onClick={toggleDrawer}
-              className="text-gray-700 mr-2  text-2xl focus:outline-none"
+              className="text-gray-700 mr-2 text-2xl focus-visible:outline-2 focus-visible:outline-gold rounded-sm"
+              aria-label="Open menu"
+              aria-expanded={isOpen}
+              aria-controls="mobile-drawer"
             >
               <FaBars />
             </button>
@@ -165,6 +168,7 @@ const Navbar = () => {
 
       {/* Drawer panel */}
       <div
+        id="mobile-drawer"
         className={`fixed  top-0 right-0 w-64 h-full bg-[#FBF6EC] z-50 shadow-lg transform transition-transform duration-300 overflow-y-auto ${isOpen ? "translate-x-0" : "translate-x-full"
           }`}
       >
@@ -195,7 +199,11 @@ const Navbar = () => {
                 <h1 className="subtitle-font">Menu</h1>
             }
           </span>
-          <button onClick={toggleDrawer} className="text-gray-700  text-xl ">
+          <button
+            onClick={toggleDrawer}
+            className="text-gray-700 text-xl focus-visible:outline-2 focus-visible:outline-gold rounded-sm"
+            aria-label="Close menu"
+          >
             <FaTimes color="#7A1F2B" className="mr-2" />
           </button>
         </div>

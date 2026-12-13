@@ -16,8 +16,8 @@ const infoCards = [
   {
     icon: <FaPhoneAlt />,
     label: "Call Us",
-    value: "+01 7312 5312",
-    href: "tel:+0173125312",
+    value: "+91 63629 46419",
+    href: "tel:+916362946419",
   },
   {
     icon: <FaEnvelope />,

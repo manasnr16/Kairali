@@ -1,48 +1,53 @@
+import { lazy } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import MainLayout from "../MainLayout/MainLayout";
 import HomePage from "../Pages/HomePage";
-import LoginPage from "../Pages/LoginPage";
-import RegisterPage from "../Pages/RegisterPage";
-import BiodatasPage from "../Pages/BiodatasPage/BiodatasPage";
+
+// Everything below is only needed once the visitor navigates away from the
+// homepage, so it's split into its own chunk instead of bloating the first
+// load every visitor pays for.
+const LoginPage = lazy(() => import("../Pages/LoginPage"));
+const RegisterPage = lazy(() => import("../Pages/RegisterPage"));
+const BiodatasPage = lazy(() => import("../Pages/BiodatasPage/BiodatasPage"));
 
 // Layouts
-import UserDashboardLayout from "../MainLayout/UserDashboardLayout";
-import AdminDashboardLayout from "../MainLayout/AdminDashboardLayout";
+const UserDashboardLayout = lazy(() => import("../MainLayout/UserDashboardLayout"));
+const AdminDashboardLayout = lazy(() => import("../MainLayout/AdminDashboardLayout"));
 
 // User Pages
-import MyFavourites from "../Pages/DashBoard/User/MyFavourites";
-import EditBiodata from "../Pages/DashBoard/User/EditBiodata";
-import ViewBiodata from "../Pages/DashBoard/User/ViewBiodata";
-import MyContactRequest from "../Pages/DashBoard/User/MyContactRequest";
-import GotMarried from "../Pages/DashBoard/User/GotMarried";
+const MyFavourites = lazy(() => import("../Pages/DashBoard/User/MyFavourites"));
+const EditBiodata = lazy(() => import("../Pages/DashBoard/User/EditBiodata"));
+const ViewBiodata = lazy(() => import("../Pages/DashBoard/User/ViewBiodata"));
+const MyContactRequest = lazy(() => import("../Pages/DashBoard/User/MyContactRequest"));
+const GotMarried = lazy(() => import("../Pages/DashBoard/User/GotMarried"));
 
 // Admin Pages
-import AdminDashboardHome from "../Pages/DashBoard/Admin/AdminDashboardHome";
-import ManageUsers from "../Pages/DashBoard/Admin/ManageUsers";
-import ApprovedPremium from "../Pages/DashBoard/Admin/ApprovedPremium";
-import ApprovedContactRequest from "../Pages/DashBoard/Admin/ApprovedContactRequest";
+const AdminDashboardHome = lazy(() => import("../Pages/DashBoard/Admin/AdminDashboardHome"));
+const ManageUsers = lazy(() => import("../Pages/DashBoard/Admin/ManageUsers"));
+const ApprovedPremium = lazy(() => import("../Pages/DashBoard/Admin/ApprovedPremium"));
+const ApprovedContactRequest = lazy(() => import("../Pages/DashBoard/Admin/ApprovedContactRequest"));
 
 
 // Route Guards (Assuming you'll implement them)
 import PrivateRoute from "./PrivateRoute";
-import SuccessStories from "../Pages/DashBoard/Admin/SuccessStories";
-import BiodataDetails from "../Components/BiodataDetails";
-import CheckoutPage from "../Pages/CheckoutPage";
+const SuccessStories = lazy(() => import("../Pages/DashBoard/Admin/SuccessStories"));
+const BiodataDetails = lazy(() => import("../Components/BiodataDetails"));
+const CheckoutPage = lazy(() => import("../Pages/CheckoutPage"));
 import PrivateAdmin from "./PrivateAdmin";
-import Contact from "../Pages/Contact";
-import AboutPage from "../Pages/AboutPage";
-import SuccessStoryBlog from "../Components/SuccessStoryBlog";
-import SuccessStoryDetails from "../Components/SuccessStoryDetails";
+const Contact = lazy(() => import("../Pages/Contact"));
+const AboutPage = lazy(() => import("../Pages/AboutPage"));
+const SuccessStoryBlog = lazy(() => import("../Components/SuccessStoryBlog"));
+const SuccessStoryDetails = lazy(() => import("../Components/SuccessStoryDetails"));
 
 // /admin control panel (separate username/password auth, not Firebase)
 import { AdminAuthProvider } from "../Contex/AdminAuthContext";
 import AdminPrivateRoute from "./AdminPrivateRoute";
-import AdminLoginPage from "../Pages/AdminPanel/AdminLoginPage";
-import AdminPanelLayout from "../Pages/AdminPanel/AdminPanelLayout";
-import AdminStatsPage from "../Pages/AdminPanel/AdminStatsPage";
-import AdminProfilesPage from "../Pages/AdminPanel/AdminProfilesPage";
-import AdminAddProfilePage from "../Pages/AdminPanel/AdminAddProfilePage";
-import AdminEditProfilePage from "../Pages/AdminPanel/AdminEditProfilePage";
+const AdminLoginPage = lazy(() => import("../Pages/AdminPanel/AdminLoginPage"));
+const AdminPanelLayout = lazy(() => import("../Pages/AdminPanel/AdminPanelLayout"));
+const AdminStatsPage = lazy(() => import("../Pages/AdminPanel/AdminStatsPage"));
+const AdminProfilesPage = lazy(() => import("../Pages/AdminPanel/AdminProfilesPage"));
+const AdminAddProfilePage = lazy(() => import("../Pages/AdminPanel/AdminAddProfilePage"));
+const AdminEditProfilePage = lazy(() => import("../Pages/AdminPanel/AdminEditProfilePage"));
 
 
 

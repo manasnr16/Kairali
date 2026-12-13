@@ -13,6 +13,7 @@ import {
 } from "react-icons/fa";
 import { AuthContext } from "../Contex/AuthProvider";
 import Avatar from "../Components/Avatar";
+import ScrollToTop from "../Components/ScrollToTop";
 import Swal from "sweetalert2";
 
 const AdminDashboardLayout = () => {
@@ -54,6 +55,7 @@ const AdminDashboardLayout = () => {
 
   return (
     <div>
+      <ScrollToTop />
       <div className="min-h-screen flex flex-col md:flex-row relative">
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:flex-col w-60 lg:w-72  p-4 bg-cream  shadow-md">

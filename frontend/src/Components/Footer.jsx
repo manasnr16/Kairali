@@ -11,6 +11,9 @@ const Footer = () => {
             <Link to="/" className="flex items-center">
               <img
                 src="/logo.png"
+                width="160"
+                height="64"
+                loading="lazy"
                 className="w-40"
                 alt="Kairali Match Makers"
               />
@@ -28,7 +31,7 @@ const Footer = () => {
                   <Link to="/about" className="hover:underline hover:text-gold transition-colors">About Us</Link>
                 </li>
                 <li className="mb-4">
-                  <Link to="/" className="hover:underline hover:text-gold transition-colors">How It Works</Link>
+                  <Link to="/#how-it-works" className="hover:underline hover:text-gold transition-colors">How It Works</Link>
                 </li>
                 <li className="mb-4">
                   <Link to="/biodataspage" className="hover:underline hover:text-gold transition-colors">Find Matches</Link>
@@ -60,14 +63,14 @@ const Footer = () => {
               <ul className="text-white font-medium space-y-4">
                 <li className="flex items-start gap-2">
                   <FaEnvelope className="mt-1 text-gold shrink-0" />
-                  <a href="mailto:support@kairalimatchmakers.example" className="hover:underline hover:text-gold transition-colors break-all">
-                    support@kairalimatchmakers.example
+                  <a href="mailto:help@kairalimatchmakers.com" className="hover:underline hover:text-gold transition-colors break-all">
+                    help@kairalimatchmakers.com
                   </a>
                 </li>
                 <li className="flex items-start gap-2">
                   <FaPhoneAlt className="mt-1 text-gold shrink-0" />
-                  <a href="tel:+914840000000" className="hover:underline hover:text-gold transition-colors">
-                    +91 484 000 0000
+                  <a href="tel:+916362946419" className="hover:underline hover:text-gold transition-colors">
+                    +91 63629 46419
                   </a>
                 </li>
                 <li className="flex items-start gap-2">
