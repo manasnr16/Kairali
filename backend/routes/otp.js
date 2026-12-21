@@ -4,6 +4,8 @@ import Otp from "../models/Otp.js";
 import { sendOtpEmail } from "../utils/mailer.js";
 import { findUserByEmail, normalizeEmail } from "../utils/firebaseAuth.js";
 import { rateLimit } from "../utils/rateLimit.js";
+import { PHONE_INVALID, PHONE_TAKEN, toE164 } from "../utils/phone.js";
+import User from "../models/User.js";
 
 const router = express.Router();
 
@@ -14,7 +16,7 @@ const RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const hashOtp = (otp) => crypto.createHash("sha256").update(otp).digest("hex");
 const generateOtp = () => String(crypto.randomInt(100000, 999999));
 
-// POST /otp/send  { email, purpose } -> emails a 6-digit code, valid for 5 minutes
+// POST /otp/send  { email, purpose, phone? } -> emails a 6-digit code, valid for 5 minutes
 const sendLimit = rateLimit({ name: "otp-send", max: 20, windowMs: 60 * 60 * 1000 });
 router.post("/otp/send", sendLimit, async (req, res) => {
   const email = normalizeEmail(req.body.email);
@@ -28,6 +30,12 @@ router.post("/otp/send", sendLimit, async (req, res) => {
     const existingUser = await findUserByEmail(email);
     if (existingUser) {
       return res.status(409).json({ message: "An account with this email already exists" });
+    }
+    // Checked here too, so nobody confirms their email only to be refused at the end.
+    if (req.body.phone !== undefined) {
+      const phone = toE164(req.body.phone);
+      if (!phone) return res.status(400).json({ message: PHONE_INVALID });
+      if (await User.exists({ phone })) return res.status(409).json({ message: PHONE_TAKEN });
     }
   }
 

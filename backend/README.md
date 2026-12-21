@@ -34,6 +34,7 @@ Contact-info requests are created via `POST /contact-requests` directly — Stri
 | --- | --- | --- |
 | `MONGODB_URI` | yes | MongoDB connection string |
 | `FIREBASE_PROJECT_ID` | yes | Project whose ID tokens are accepted (`VITE_PROJECT_ID` is used if this is unset) |
+| `FIREBASE_API_KEY` | for mobile login | The Firebase web API key (the same value as `VITE_API_KEY`, which is used if this is unset). Logging in with a mobile number checks the password with Firebase before revealing which email the number belongs to; without the key that login answers 503 and email login still works |
 | `ADMIN_JWT_SECRET` | yes | Signs admin panel sessions |
 | `IMGBB_API_KEY` | yes | Photo uploads. Without it uploads answer 503; everything else works |
 | `CLIENT_ORIGIN` | if the site is on another origin | Allowed CORS origins, comma separated. Default `http://localhost:5173` |

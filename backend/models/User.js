@@ -12,8 +12,14 @@ const userSchema = new mongoose.Schema(
     premiumRequest: { type: Boolean, default: false },
     premiumPlan: { type: String, enum: ["Basic", "Gold", "Platinum", null], default: null },
     bioId: { type: Number, default: null },
+    // Mobile number in E.164 form ("+919876543210"). Members can log in with
+    // it instead of their email. Absent on older accounts until they add one.
+    phone: { type: String },
   },
   { timestamps: true, strict: false }
 );
+
+// One account per number; accounts without a number are not indexed.
+userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
 
 export default mongoose.model("User", userSchema);

@@ -6,6 +6,7 @@ import axiosInstance from '../../../Axios Instance/axios';
 import Swal from 'sweetalert2';
 import Loader from '../../../Components/Loader';
 import Avatar from '../../../Components/Avatar';
+import MobileLoginCard from '../../../Components/MobileLoginCard';
 import { shareProfile } from '../../../Utils/shareProfile';
 import {
   FaPhoneAlt,
@@ -99,17 +100,21 @@ const ViewBiodata = () => {
   }
   if (!biodata) {
     return (
-      <div className="text-center px-4 py-16">
-        <p className="text-gray-600 mb-4">You have not created your biodata yet.</p>
-        <Link to="/userDashboard/editbio" className="inline-block bg-maroon hover:bg-maroon-dark text-white px-5 py-2 rounded-lg">
-          Create Your Biodata
-        </Link>
+      <div className="px-3 sm:px-4 lg:px-6 py-8 max-w-6xl mx-auto">
+        <MobileLoginCard />
+        <div className="text-center px-4 py-16">
+          <p className="text-gray-600 mb-4">You have not created your biodata yet.</p>
+          <Link to="/userDashboard/editbio" className="inline-block bg-maroon hover:bg-maroon-dark text-white px-5 py-2 rounded-lg">
+            Create Your Biodata
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="px-3 sm:px-4 lg:px-6 py-8 max-w-6xl mx-auto">
+      <div className="mb-6"><MobileLoginCard /></div>
       {/* Profile header / cover */}
       <div className="relative rounded-2xl overflow-hidden shadow-md mb-16 sm:mb-20">
         <div className="h-28 sm:h-36 bg-gradient-to-r from-maroon to-maroon-dark" />

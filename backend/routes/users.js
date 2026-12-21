@@ -5,6 +5,8 @@ import PremiumMember from "../models/PremiumMember.js";
 import Biodata from "../models/Biodata.js";
 import ContactRequest from "../models/ContactRequest.js";
 import { escapeRegex } from "../utils/biodataSearch.js";
+import { rateLimit } from "../utils/rateLimit.js";
+import { PHONE_INVALID, PHONE_TAKEN, toE164 } from "../utils/phone.js";
 import {
   WRONG_ACCOUNT, findUserByEmail, ownsAccount, requireFirebaseAuth, requireMember, requireOwnEmail, requireSiteAdmin,
 } from "../utils/firebaseAuth.js";
@@ -64,18 +66,90 @@ router.post("/users", requireFirebaseAuth, async (req, res) => {
     }
   }
 
-  // Only the name comes from the client; role and premium status never do.
+  // Only the name and mobile number come from the client; role and premium
+  // status never do. Google sign-ups add their number in a second step.
   const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
+  const phone = req.body.phone ? toE164(req.body.phone) : undefined;
+  if (phone === null) return res.status(400).json({ message: PHONE_INVALID });
+  if (phone && (await User.exists({ phone }))) return res.status(409).json({ message: PHONE_TAKEN });
+
   let user;
   try {
-    user = await User.create({ email, name, firebaseUid: req.auth.uid });
+    user = await User.create({ email, name, firebaseUid: req.auth.uid, phone });
   } catch (err) {
     if (err.code !== 11000) throw err;
+    if (err.keyPattern?.phone) return res.status(409).json({ message: PHONE_TAKEN });
     user = await findUserByEmail(email); // a simultaneous request created it
   }
   user = await User.findById(user._id); // without firebaseUid
   await Otp.deleteMany({ email, purpose: "register" });
   res.status(201).send(user);
+});
+
+// PATCH /users/phone { phone } -> add or change the signed-in member's mobile number
+router.patch("/users/phone", requireMember, async (req, res) => {
+  const phone = toE164(req.body.phone);
+  if (!phone) return res.status(400).json({ message: PHONE_INVALID });
+  if (await User.exists({ phone, _id: { $ne: req.member._id } })) {
+    return res.status(409).json({ message: PHONE_TAKEN });
+  }
+  try {
+    await User.updateOne({ _id: req.member._id }, { $set: { phone } });
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    return res.status(409).json({ message: PHONE_TAKEN });
+  }
+  res.send({ phone });
+});
+
+// POST /mobile-login { phone, password } -> { email }
+// Firebase signs in by email only, so the browser needs the email that belongs
+// to the number. It is revealed only to someone who knows the password, which
+// is checked with Firebase first; otherwise anyone could look up whose number
+// it is. Every failure gives the same answer.
+const WRONG_LOGIN = "Invalid mobile number or password. Please try again.";
+const mobileLoginLimit = rateLimit({ name: "mobile-login", max: 20, windowMs: 15 * 60 * 1000 });
+router.post("/mobile-login", mobileLoginLimit, async (req, res) => {
+  const phone = toE164(req.body.phone);
+  const { password } = req.body;
+  if (!phone || typeof password !== "string" || !password) {
+    return res.status(401).json({ message: WRONG_LOGIN });
+  }
+
+  const apiKey = process.env.FIREBASE_API_KEY || process.env.VITE_API_KEY;
+  if (!apiKey) {
+    console.error("FIREBASE_API_KEY is not set; mobile number login is unavailable");
+    return res.status(503).json({ message: "Mobile number login is not available right now. Please use your email." });
+  }
+
+  const user = await User.findOne({ phone }).select("email").lean();
+  if (!user) return res.status(401).json({ message: WRONG_LOGIN });
+
+  let result;
+  try {
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, password, returnSecureToken: false }),
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    result = { ok: response.ok, error: (await response.json().catch(() => null))?.error?.message || "" };
+  } catch (err) {
+    console.error("Firebase password check failed:", err.name);
+    return res.status(503).json({ message: "Login is temporarily unavailable. Please try again." });
+  }
+
+  if (result.ok) return res.send({ email: user.email });
+  if (result.error.startsWith("TOO_MANY_ATTEMPTS")) {
+    return res.status(429).json({ message: "Too many attempts. Please wait a few minutes and try again." });
+  }
+  if (result.error.startsWith("USER_DISABLED")) {
+    return res.status(403).json({ message: "This account has been disabled. Please contact support." });
+  }
+  res.status(401).json({ message: WRONG_LOGIN });
 });
 
 // PATCH /make-admin/:email

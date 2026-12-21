@@ -10,6 +10,8 @@ import axiosInstance from '../Axios Instance/axios';
 import OtpInput from '../Components/OtpInput';
 import auth from '../Firebase/firebase.config';
 import { describeAuthError } from '../Utils/authErrors';
+import MobileNumberForm from '../Components/MobileNumberForm';
+import { PHONE_FORMAT_HINT, toE164 } from '../Utils/phone';
 
 const provider = new GoogleAuthProvider();
 const RESEND_SECONDS = 30;
@@ -48,7 +50,9 @@ const RegisterPage = () => {
   const [submitError, setSubmitError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // step: 'form' -> 'otp' -> submit happens right after otp verifies
+  // step: 'form' (details incl. mobile number) -> 'otp' (email code, then the
+  // account is created). Google sign-ups skip both and are asked for their
+  // mobile number in 'phone'.
   const [step, setStep] = useState('form');
   const [formData, setFormData] = useState(null);
   const [otp, setOtp] = useState('');
@@ -85,11 +89,12 @@ const RegisterPage = () => {
     }, 1000);
   };
 
-  const sendOtp = async (email) => {
+  // The server also checks that the mobile number is not taken already.
+  const sendOtp = async (email, phone) => {
     setSendingOtp(true);
     setOtpError('');
     try {
-      await axiosInstance.post('/otp/send', { email, purpose: 'register' });
+      await axiosInstance.post('/otp/send', { email, phone, purpose: 'register' });
       startCooldown();
       return true;
     } catch (error) {
@@ -102,10 +107,10 @@ const RegisterPage = () => {
   };
 
   // Step 1: validate the form, then send an OTP to the given email.
-  const onSubmitDetails = async ({ name, email, password }) => {
+  const onSubmitDetails = async ({ name, email, mobile, password }) => {
     setSubmitError('');
-    const data = { name: name.trim(), email: email.trim().toLowerCase(), password };
-    const sent = await sendOtp(data.email);
+    const data = { name: name.trim(), email: email.trim().toLowerCase(), mobile: toE164(mobile), password };
+    const sent = await sendOtp(data.email, data.mobile);
     if (sent) {
       setFormData(data);
       setOtp('');
@@ -116,6 +121,17 @@ const RegisterPage = () => {
   // Firebase already signs the new member in before our own record exists, so
   // whatever was loaded in between has to be refreshed.
   const refreshAccount = () => Promise.all([refetchAuthUser(), refetchBiodata()]);
+
+  const finishSignup = () => {
+    Swal.fire({
+      title: 'Signup Successfully!',
+      icon: 'success',
+      draggable: true,
+    });
+    navigate(from, { replace: true });
+    reset();
+  };
+
 
   // Step 2: verify the OTP, then actually create the Firebase + DB account.
   const onVerifyOtp = async () => {
@@ -139,7 +155,7 @@ const RegisterPage = () => {
     }
 
     setLoading(true);
-    const { name, email, password } = formData;
+    const { name, email, mobile, password } = formData;
 
     try {
       try {
@@ -153,17 +169,9 @@ const RegisterPage = () => {
         });
       }
       await UpdateUserProfile({ displayName: name });
-      await axiosInstance.post('/users', { name });
+      await axiosInstance.post('/users', { name, phone: mobile });
       await refreshAccount();
-
-      Swal.fire({
-        title: 'Signup Successfully!',
-        icon: 'success',
-        draggable: true,
-      });
-
-      navigate(from, { replace: true });
-      reset();
+      finishSignup();
     } catch (error) {
       setSubmitError(describeAuthError(error));
       setStep('form');
@@ -177,7 +185,7 @@ const RegisterPage = () => {
     if (resendCooldown > 0 || !formData?.email) return;
     setOtp('');
     setOtpError('');
-    await sendOtp(formData.email);
+    await sendOtp(formData.email, formData.mobile);
   };
 
   // Shared by both the popup success path and the redirect-completion effect
@@ -187,14 +195,10 @@ const RegisterPage = () => {
     setUser(googleUser);
 
     try {
-      await axiosInstance.post('/users', { name: googleUser.displayName });
+      const { data: account } = await axiosInstance.post('/users', { name: googleUser.displayName });
       await refreshAccount();
-      Swal.fire({
-        title: 'Signup Successfully!',
-        icon: 'success',
-        draggable: true,
-      });
-      navigate(from, { replace: true });
+      if (account?.phone) finishSignup();
+      else setStep('phone');
     } catch (error) {
       Swal.fire({
         title: 'Could not finish signup',
@@ -296,6 +300,24 @@ const RegisterPage = () => {
                 />
                 {errors.email && (
                   <p className="text-red-500 text-xs mb-2 -mt-2">{errors.email.message}</p>
+                )}
+
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="Mobile Number"
+                  aria-label="Mobile Number"
+                  autoComplete="tel"
+                  className={`w-full p-3 mb-4 border rounded focus:outline-none focus:ring-2 focus:ring-gold ${
+                    errors.mobile ? 'border-red-500' : 'border-gray-300'
+                  }`}
+                  {...register('mobile', {
+                    required: 'Mobile number is required',
+                    validate: (v) => !!toE164(v) || PHONE_FORMAT_HINT,
+                  })}
+                />
+                {errors.mobile && (
+                  <p className="text-red-500 text-xs mb-2 -mt-2">{errors.mobile.message}</p>
                 )}
 
                 <div className="relative mb-1">
@@ -420,6 +442,30 @@ const RegisterPage = () => {
                   </button>
                 )}
               </div>
+            </>
+          )}
+
+          {step === 'phone' && (
+            <>
+              <h2 className="text-2xl sm:text-3xl font-semibold mb-1 text-center subtitle-font text-maroon">
+                Add Your Mobile Number
+              </h2>
+              <p className="text-center text-gray-500 text-sm mb-6">
+                Your account is ready. Add your mobile number to complete your registration.
+              </p>
+              <MobileNumberForm
+                submitLabel="Save & Finish"
+                onSaved={async () => {
+                  await refreshAccount();
+                  finishSignup();
+                }}
+              />
+              <p className="text-center text-xs text-gray-500 mt-6">
+                <button type="button" onClick={finishSignup} className="hover:text-maroon hover:underline">
+                  I'll do this later
+                </button>
+                {' '}(you can add it from your dashboard)
+              </p>
             </>
           )}
         </div>

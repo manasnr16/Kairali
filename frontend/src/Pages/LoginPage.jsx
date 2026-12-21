@@ -9,6 +9,17 @@ import Swal from 'sweetalert2';
 import axiosInstance from '../Axios Instance/axios';
 import auth from '../Firebase/firebase.config';
 import { describeAuthError } from '../Utils/authErrors';
+import { toE164 } from '../Utils/phone';
+
+const isEmail = (value) => /^\S+@\S+\.\S+$/.test(value);
+
+// Firebase logs in by email, so for a mobile number the server first finds
+// the account's email (and checks the password before revealing it).
+const emailForLogin = async (identifier, password) => {
+  if (identifier.includes('@')) return identifier;
+  const { data } = await axiosInstance.post('/mobile-login', { phone: toE164(identifier), password });
+  return data.email;
+};
 
 const provider = new GoogleAuthProvider();
 
@@ -56,7 +67,8 @@ const LoginPage = () => {
     setLoginError('');
 
     try {
-      const result = await LoginUser(data.email.trim(), data.password);
+      const email = await emailForLogin(data.identifier.trim(), data.password);
+      const result = await LoginUser(email, data.password);
       setUser(result.user);
 
       // Signed in with Firebase, but registration was never completed here.
@@ -149,11 +161,11 @@ const LoginPage = () => {
   }, []);
 
   const handleForgotPassword = async () => {
-    const email = getValues('email');
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    const email = getValues('identifier')?.trim();
+    if (!email || !isEmail(email)) {
       Swal.fire({
         title: 'Enter your email first',
-        text: 'Type your email in the field above, then click "Forgot password?" again.',
+        text: 'Type your email (not your mobile number) in the field above, then click "Forgot password?" again.',
         icon: 'info',
       });
       return;
@@ -206,21 +218,19 @@ const LoginPage = () => {
           {loginError && <p role="alert" className="text-red-500 text-sm mb-4 text-center">{loginError}</p>}
 
           <input
-            type="email"
-            placeholder="Email"
-            aria-label="Email"
-            autoComplete="email"
+            type="text"
+            placeholder="Email or mobile number"
+            aria-label="Email or mobile number"
+            autoComplete="username"
             className={`w-full p-3 mb-4 border rounded focus:outline-none focus:ring-2 focus:ring-gold
-              ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
-            {...register('email', {
-              required: 'Email is required',
-              pattern: {
-                value: /^\S+@\S+\.\S+$/i,
-                message: 'Invalid email address',
-              },
+              ${errors.identifier ? 'border-red-500' : 'border-gray-300'}`}
+            {...register('identifier', {
+              required: 'Email or mobile number is required',
+              validate: (v) =>
+                (v.includes('@') ? isEmail(v.trim()) : !!toE164(v)) || 'Enter a valid email address or mobile number',
             })}
           />
-          {errors.email && <p className="text-red-500 text-xs mb-2 -mt-2">{errors.email.message}</p>}
+          {errors.identifier && <p className="text-red-500 text-xs mb-2 -mt-2">{errors.identifier.message}</p>}
 
           <div className="relative mb-1">
             <input

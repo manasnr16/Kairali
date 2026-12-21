@@ -2,7 +2,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
-import { makeToken, startApi, validProfile, yearsAgo } from "./helpers.js";
+import { firebasePasswords, makeToken, startApi, validProfile, yearsAgo } from "./helpers.js";
 import Admin from "../models/Admin.js";
 import Biodata from "../models/Biodata.js";
 import ContactEnquiry from "../models/ContactEnquiry.js";
@@ -208,7 +208,7 @@ describe("authentication", () => {
       ["PATCH", "/update-biodata/a@test.com"], ["GET", "/all-contact-request"], ["GET", "/my-contact-requests"],
       ["POST", "/contact-requests"], ["PATCH", "/approve-contact/1"], ["DELETE", "/all-contact-request/1"],
       ["GET", "/myfevorites"], ["POST", "/addfevorites"], ["DELETE", "/deletefevorite/1"],
-      ["POST", "/all-premium-members"], ["POST", "/success-story"],
+      ["POST", "/all-premium-members"], ["POST", "/success-story"], ["PATCH", "/users/phone"],
     ]) {
       const body = method === "GET" ? undefined : {};
       assert.equal((await api(method, path, { body })).status, 401, `${method} ${path}`);
@@ -272,6 +272,44 @@ describe("registration", () => {
     assert.deepEqual([res.body.email, res.body.role, res.body.isPremium], [email, "user", false]);
     assert.equal((await api("POST", "/users", { token, body })).body._id, res.body._id);
     assert.equal((await api("POST", "/otp/send", { body: { email: "NEW@test.com" } })).status, 409);
+  });
+
+  test("saves the mobile number, one account per number", async () => {
+    const token = makeToken(email, { claims: { email_verified: true } });
+    assert.equal((await api("POST", "/users", { token, body: { name: "P", phone: "12345" } })).status, 400);
+    const created = await api("POST", "/users", { token, body: { name: "P", phone: "98765 43210" } });
+    assert.deepEqual([created.status, created.body.phone], [201, "+919876543210"]);
+
+    const other = makeToken("other@test.com", { claims: { email_verified: true } });
+    const taken = await api("POST", "/users", { token: other, body: { name: "O", phone: "+91 98765-43210" } });
+    assert.equal(taken.status, 409);
+    assert.equal((await api("POST", "/otp/send", { body: { email: "other@test.com", phone: "9876543210" } })).status, 409);
+    assert.equal(await User.exists({ email: "other@test.com" }), null);
+  });
+
+  test("members can add or change their number", async () => {
+    const token = await member(email);
+    await member("b@test.com", { phone: "+919999999999" });
+    assert.equal((await api("PATCH", "/users/phone", { token, body: { phone: "9999999999" } })).status, 409);
+    assert.equal((await api("PATCH", "/users/phone", { token, body: { phone: "abc" } })).status, 400);
+    const res = await api("PATCH", "/users/phone", { token, body: { phone: "+971 50 123 4567" } });
+    assert.deepEqual([res.status, res.body.phone], [200, "+971501234567"]);
+    assert.equal((await User.findOne({ email })).phone, "+971501234567");
+  });
+
+  test("mobile login reveals the email only with the right password", async () => {
+    await member(email, { phone: "+919876543210" });
+    firebasePasswords.set(email, "secret1");
+    const login = (body) => api("POST", "/mobile-login", { body });
+
+    const wrong = await login({ phone: "9876543210", password: "nope" });
+    const unknown = await login({ phone: "9123456789", password: "secret1" });
+    assert.deepEqual([wrong.status, unknown.status], [401, 401]);
+    assert.equal(wrong.text, unknown.text); // nothing tells which numbers exist
+    assert.doesNotMatch(wrong.text, /new@test/);
+
+    const ok = await login({ phone: "098765 43210", password: "secret1" });
+    assert.deepEqual([ok.status, ok.body], [200, { email }]);
   });
 
   test("accepts an address the provider has verified (Google)", async () => {

@@ -13,7 +13,7 @@ Welcome to **Kairali Match Makers**, a fully responsive MERN stack-based matchma
 ## 🚀 Key Features
 
 - 📱 **Fully Responsive**: Optimized for mobile, tablet, and desktop, including dashboards
-- 🔐 **Authentication**: Firebase email/password login and Google sign-in
+- 🔐 **Authentication**: Firebase email or mobile number with password, and Google sign-in
 - 🧾 **Dynamic Biodata System**: Users can create, edit, view biodatas with auto-generated IDs
 - ⭐ **Premium Membership**: Users can upgrade to premium and see contact info after admin approval
 - 💌 **Contact Requests**: Members request contact info, and an admin approves it. Online payment is not active
@@ -131,6 +131,10 @@ The dev server forwards `/api` to the backend on `http://localhost:3000`.
 | `VITE_API_URL` | no | API address, if it is not served from `/api` on the same site |
 
 Everything starting with `VITE_` is visible in the browser. Never put a secret in one. The photo upload key belongs in the backend (`IMGBB_API_KEY`); delete any `VITE_IMGBB_API_KEY` that is still set.
+
+## 📱 Mobile Number Login
+
+Registration asks for a mobile number along with the email (one account per number). Members can then log in with either their email or their mobile number, plus their password. Members registered earlier, or through Google, add their number from **My Profile**. No SMS is sent; the number is not verified. Logging in with a number needs `FIREBASE_API_KEY` on the backend (see `backend/README.md`).
 
 ## ✏️ Before Going Live
 

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import { toast } from "react-toastify";
 import axiosInstance from "../../../Axios Instance/axios";
+import { formatPhone } from "../../../Utils/phone";
 
 const ManageUsers = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -123,7 +124,10 @@ const ManageUsers = () => {
               users.map((user) => (
                 <tr key={user._id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-2 py-3 text-sm">{user.name}</td>
-                  <td className="px-2 py-3 text-sm break-all">{user.email}</td>
+                  <td className="px-2 py-3 text-sm break-all">
+                    {user.email}
+                    {user.phone && <span className="block text-gray-500">{formatPhone(user.phone)}</span>}
+                  </td>
                   <td className="px-2 py-3 text-sm">
                     {user.role === "admin" ? (
                       <span className="text-green-600 font-medium">Admin</span>
@@ -169,6 +173,7 @@ const ManageUsers = () => {
           <div key={user._id} className="bg-white shadow rounded-lg space-y-2 p-4">
             <p className="text-sm "><span className="font-semibold">Name:</span> {user.name}</p>
             <p className="text-sm"><span className="font-semibold">Email:</span> {user.email}</p>
+                {user.phone && <p className="text-sm"><span className="font-semibold">Mobile:</span> {formatPhone(user.phone)}</p>}
             <p className="text-sm">
               <span className="font-semibold">Role : </span>{" "}
               {user.role === "admin" ? (

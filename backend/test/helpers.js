@@ -27,10 +27,20 @@ async function fakeImageHost(url, { method, body }) {
   return Response.json({ success: true, data: { display_url, delete_url: `https://ibb.co/test${n}/secret${n}` } });
 }
 
+// Firebase's password check: email -> password of each fake account.
+export const firebasePasswords = new Map();
+function fakePasswordCheck(url, { body }) {
+  if (new URL(url).searchParams.get("key") !== "test-api-key") return Response.json({ error: { message: "API_KEY_INVALID" } }, { status: 400 });
+  const { email, password } = JSON.parse(body);
+  if (firebasePasswords.get(email) === password) return Response.json({ email });
+  return Response.json({ error: { message: "INVALID_LOGIN_CREDENTIALS" } }, { status: 400 });
+}
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, options) => {
   if (String(url).startsWith(CERTS_HOST)) return Promise.resolve(Response.json({ [KID]: keys.publicKey }));
   if (/^https:\/\/(api\.imgbb\.com|i\.ibb\.co)\//.test(url)) return fakeImageHost(String(url), options);
+  if (String(url).startsWith("https://identitytoolkit.googleapis.com/")) return Promise.resolve(fakePasswordCheck(String(url), options));
   return realFetch(url, options);
 };
 
@@ -54,6 +64,7 @@ export async function startApi({ smtp } = {}) {
   process.env.MONGODB_URI = mongo.getUri("kairali-test");
   process.env.FIREBASE_PROJECT_ID = PROJECT_ID;
   process.env.ADMIN_JWT_SECRET = "test-secret";
+  process.env.FIREBASE_API_KEY = "test-api-key";
   // Empty (not deleted) so dotenv cannot fill them in from a developer's .env.
   process.env.SMTP_EMAIL = "";
   process.env.SMTP_PASSWORD = "";
