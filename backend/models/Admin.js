@@ -10,6 +10,8 @@ const adminSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     name: { type: String, required: true },
     role: { type: String, enum: ["admin", "superadmin"], default: "admin" },
+    // Sessions issued before this moment stop working (set by createAdmin.js).
+    passwordChangedAt: { type: Date },
     lastLoginAt: { type: Date },
   },
   { timestamps: true }

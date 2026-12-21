@@ -1,8 +1,9 @@
 import express from "express";
 import crypto from "crypto";
 import Otp from "../models/Otp.js";
-import User from "../models/User.js";
 import { sendOtpEmail } from "../utils/mailer.js";
+import { findUserByEmail, normalizeEmail } from "../utils/firebaseAuth.js";
+import { rateLimit } from "../utils/rateLimit.js";
 
 const router = express.Router();
 
@@ -14,15 +15,17 @@ const hashOtp = (otp) => crypto.createHash("sha256").update(otp).digest("hex");
 const generateOtp = () => String(crypto.randomInt(100000, 999999));
 
 // POST /otp/send  { email, purpose } -> emails a 6-digit code, valid for 5 minutes
-router.post("/otp/send", async (req, res) => {
-  const { email, purpose = "register" } = req.body;
+const sendLimit = rateLimit({ name: "otp-send", max: 20, windowMs: 60 * 60 * 1000 });
+router.post("/otp/send", sendLimit, async (req, res) => {
+  const email = normalizeEmail(req.body.email);
+  const purpose = req.body.purpose === "login" ? "login" : "register";
 
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
     return res.status(400).json({ message: "A valid email is required" });
   }
 
   if (purpose === "register") {
-    const existingUser = await User.findOne({ email });
+    const existingUser = await findUserByEmail(email);
     if (existingUser) {
       return res.status(409).json({ message: "An account with this email already exists" });
     }
@@ -41,7 +44,8 @@ router.post("/otp/send", async (req, res) => {
   try {
     await sendOtpEmail(email, otp);
   } catch (error) {
-    return res.status(502).json({ message: error.message || "Failed to send verification email" });
+    console.error("OTP email failed:", error.code || error.message);
+    return res.status(502).json({ message: "We could not send the verification email. Please try again later." });
   }
 
   // Replace any previous unverified codes for this email/purpose.
@@ -59,7 +63,9 @@ router.post("/otp/send", async (req, res) => {
 
 // POST /otp/verify  { email, otp, purpose } -> confirms the code and marks it verified
 router.post("/otp/verify", async (req, res) => {
-  const { email, otp, purpose = "register" } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const { otp } = req.body;
+  const purpose = req.body.purpose === "login" ? "login" : "register";
 
   if (!email || !otp) {
     return res.status(400).json({ message: "email and otp are required" });

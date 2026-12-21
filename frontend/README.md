@@ -4,15 +4,6 @@ Welcome to **Kairali Match Makers**, a fully responsive MERN stack-based matchma
 
 ---
 
-## 🔐 Admin Credentials
-
-- **Email**: `iamekbal75@gmail.com`  
-- **Password**: `12Abc@#`  
-
-> ⚠️ These credentials are for assignment testing/demo purposes only.
-
----
-
 ## 🌐 Live Website
 
 ➡️ [https://kairalimatchmakers.netlify.app](https://kairalimatchmakers.netlify.app)
@@ -25,7 +16,7 @@ Welcome to **Kairali Match Makers**, a fully responsive MERN stack-based matchma
 - 🔐 **Authentication**: Firebase email/password login and Google sign-in
 - 🧾 **Dynamic Biodata System**: Users can create, edit, view biodatas with auto-generated IDs
 - ⭐ **Premium Membership**: Users can upgrade to premium and see contact info after admin approval
-- 💳 **Stripe Payments**: Integrated checkout flow to request contact info (5 USD per request)
+- 💌 **Contact Requests**: Members request contact info, and an admin approves it. Online payment is not active
 - 📋 **Filter & Sort Biodatas**: By age, type, division; ascending/descending age sorting
 - 📦 **TanStack React Query**: Used for all GET data fetching (optimized, cached)
 - 🛡 **JWT Authentication**: Ensures protected routes remain accessible after page reload
@@ -79,7 +70,7 @@ Welcome to **Kairali Match Makers**, a fully responsive MERN stack-based matchma
 ### UI & Styling
 
 - `tailwindcss`: Utility-first CSS framework
-- `flowbite` & `flowbite-react`: Prebuilt Tailwind components
+- `flowbite`: Prebuilt Tailwind components
 - `@headlessui/react`: UI primitives
 - `aos`: Scroll animations
 - `framer-motion`: Animation framework
@@ -128,5 +119,33 @@ npm install
 
 # Start development server
 npm run dev
+```
 
+The dev server forwards `/api` to the backend on `http://localhost:3000`.
 
+## 🔑 Environment Variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_API_KEY`, `VITE_AUTH_DOMAIN`, `VITE_PROJECT_ID`, `VITE_STORAGE_BUCKET`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID` | yes | Firebase web app settings |
+| `VITE_API_URL` | no | API address, if it is not served from `/api` on the same site |
+
+Everything starting with `VITE_` is visible in the browser. Never put a secret in one. The photo upload key belongs in the backend (`IMGBB_API_KEY`); delete any `VITE_IMGBB_API_KEY` that is still set.
+
+## ✏️ Before Going Live
+
+- `src/data/siteConfig.js`: add the WhatsApp number and social media links. Empty ones stay hidden.
+- `src/data/testimonials.js`: confirm each testimonial is real, or delete it. Photos are shown only with `imageVerified: true`; until then visitors see initials.
+- `src/Pages/Legal/legalContent.js`: fill in the `[[highlighted]]` passages and have the text reviewed. Set `LEGAL_REVIEWED` to `true` only after that.
+
+## 📍 Location Data
+
+`src/data/locations` is generated from the `country-state-city` package, so that only the cities of the selected country are downloaded. After updating that package, keep the version equal to the backend's and run `npm run build:locations`.
+
+## ✅ Checks
+
+```bash
+npm run lint
+npm test
+npm run build
+```

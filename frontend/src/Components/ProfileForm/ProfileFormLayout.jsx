@@ -24,7 +24,7 @@ const SECTION_COMPONENTS = {
 // Actual persistence is left to the caller via `onSave`.
 const ProfileFormLayout = ({ mode, initialValues, uploadImage, uploading, submitting, onSave }) => {
   const methods = useForm({ defaultValues: { ...DEFAULT_VALUES, ...initialValues } });
-  const { handleSubmit, getValues, trigger, setFocus, formState } = methods;
+  const { handleSubmit, getValues, trigger, setFocus } = methods;
   const [active, setActive] = useState("personal");
   const [publishErrors, setPublishErrors] = useState([]);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -40,24 +40,19 @@ const ProfileFormLayout = ({ mode, initialValues, uploadImage, uploading, submit
     setTimeout(() => setFocus(err.field), 0);
   };
 
-  // Full "ready to publish" check: the always-required fields (biodataType,
-  // name, mobile, email) via react-hook-form's own validation, plus every
-  // publish-only requirement from getPublishErrors (mirrors the backend).
+  // Full "ready to publish" check. getPublishErrors looks at the values, so it
+  // covers every tab; react-hook-form's own validation only runs for the fields
+  // of the tab that is currently shown, and highlights them.
   const runFullCheck = async () => {
-    const basicOk = await trigger();
     const errs = getPublishErrors(getValues());
     setPublishErrors(errs);
+    const visibleOk = await trigger(undefined, { shouldFocus: !errs.length });
 
-    if (!basicOk) {
-      const firstInvalid = Object.keys(formState.errors)[0];
-      if (firstInvalid) setFocus(firstInvalid);
-      return false;
-    }
     if (errs.length) {
       jumpTo(errs[0]);
       return false;
     }
-    return true;
+    return visibleOk;
   };
 
   const handleDraft = handleSubmit(async (values) => {
@@ -84,7 +79,7 @@ const ProfileFormLayout = ({ mode, initialValues, uploadImage, uploading, submit
         <FormValidationSummary errors={publishErrors} onJump={jumpTo} />
 
         {active === "photos" ? (
-          <ActiveSection uploadImage={uploadImage} uploading={uploading} />
+          <ActiveSection uploadImage={uploadImage} />
         ) : (
           <ActiveSection />
         )}
@@ -115,7 +110,7 @@ const ProfileFormLayout = ({ mode, initialValues, uploadImage, uploading, submit
             disabled={submitting || uploading}
             className="px-8 py-3 bg-gradient-to-r from-maroon to-gold text-white rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-60"
           >
-            {submitting ? "Saving…" : isAdmin ? "Publish Profile" : "Save Biodata"}
+            {submitting ? "Saving…" : uploading ? "Uploading photos…" : isAdmin ? "Publish Profile" : "Save Biodata"}
           </button>
         </div>
       </form>

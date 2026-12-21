@@ -1,77 +1,54 @@
 import React from 'react';
 import { FaShareAlt } from 'react-icons/fa';
-import { FcShare } from 'react-icons/fc';
 import { Link } from 'react-router';
+import Avatar from '../../Components/Avatar';
+import { shareProfile } from '../../Utils/shareProfile';
 
 const BiodataCard = ({ data }) => {
+    const details = [
+        ['Marital Status', data.maritalStatus],
+        ['Location', data.presentDivision],
+        ['Age', data.age && `${data.age} years`],
+        ['Profession', data.occupation],
+    ];
 
-    // console.log(data._id)
     return (
-        <div className="  bg-white shadow-lg rounded-xl p-4 text-ink font-sans">
-            <div className="flex items-center  mb-4">
-                <div className='flex gap-4'>
-                    <img
-                        src={data.profileImage}
-                        alt="Profile"
-                        className="w-12 h-12 rounded-full border"
-                    />
-                    <div>
-                        <p className="text-sm font-semibold">Biodata Id: <span className='text-maroon subtitle-font text-xl'>{data.bioId}</span> </p>
-                        <p className="text-sm text-gray-600 uppercase">{data.name}</p>
-                    </div>
+        <div className="bg-white shadow-lg rounded-xl p-4 text-ink font-sans flex flex-col">
+            <div className="flex items-center gap-4 mb-4">
+                <Avatar src={data.profileImage} alt={data.name || 'Profile'} className="w-12 h-12 border" />
+                <div className="min-w-0">
+                    <p className="text-sm font-semibold">Biodata Id: <span className='text-maroon subtitle-font text-xl'>{data.bioId}</span> </p>
+                    <p className="text-sm text-gray-600 uppercase break-words">{data.name}</p>
                 </div>
-                <div>
-
-                </div>
-
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-sm">
-                <p><strong>Marital Status:</strong></p>
-                <p>Unmarried</p>
+            <dl className="grid grid-cols-2 gap-2 text-sm">
+                {details.map(([label, value]) => (
+                    <React.Fragment key={label}>
+                        <dt className="font-bold">{label}:</dt>
+                        <dd className="break-words min-w-0">{value || 'Not specified'}</dd>
+                    </React.Fragment>
+                ))}
+            </dl>
 
-                <p><strong>District:</strong></p>
-                <p>{data.presentDivision
-                }</p>
-
-                <p><strong>Date of Birth:</strong></p>
-                <p>{data.dob}</p>
-
-                <p><strong>Profession:</strong></p>
-                <p>{data.occupation}</p>
-            </div>
-
-            <div className="flex justify-between mt-4">
-                <button className=" border rounded-full border-gold px-4 py-1"><FaShareAlt size={23} /></button>
-                <Link to={`/biodata/${data.bioId}`}><button 
-                
-                className="bg-maroon text-white px-3 py-2 rounded-full text-sm hover:bg-maroon-dark">
+            <div className="flex justify-between gap-2 mt-auto pt-4">
+                <button
+                    type="button"
+                    onClick={() => shareProfile(data.bioId)}
+                    aria-label={`Share biodata ${data.bioId}`}
+                    className="border rounded-full border-gold px-4 py-1 hover:bg-gold/20"
+                >
+                    <FaShareAlt size={23} aria-hidden="true" />
+                </button>
+                <Link
+                    to={`/biodata/${data.bioId}`}
+                    className="bg-maroon text-white px-3 py-2 rounded-full text-sm text-center hover:bg-maroon-dark"
+                >
                     View Full Biodata
-                </button></Link>
+                </Link>
             </div>
         </div>
     );
 };
 
 export default BiodataCard;
-
-
-// Separate component for card
-// const BiodataCard = ({ data, onViewProfile }) => (
-//   <div className="border p-4 rounded shadow flex gap-4 items-center">
-//     <img src={data.profileImage} alt="profile" className="w-20 h-20 object-cover rounded-full" />
-//     <div className="flex-grow">
-//       <p><b>ID:</b> {data.bioId}</p>
-//       <p><b>Type:</b> {data.type}</p>
-//       <p><b>Division:</b> {data.division}</p>
-//       <p><b>Age:</b> {data.age}</p>
-//       <p><b>Occupation:</b> {data.occupation}</p>
-//     </div>
-//     <button
-//       onClick={() => onViewProfile(data.bioId)}
-//       className="bg-maroon text-white px-3 py-1 rounded hover:bg-maroon-dark"
-//     >
-//       View Profile
-//     </button>
-//   </div>
-// );

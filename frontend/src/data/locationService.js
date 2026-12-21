@@ -1,26 +1,27 @@
-import { Country, State, City } from "country-state-city";
 import { KERALA_DISTRICTS } from "./biodataOptions";
+import regions from "./locations/regions.json"; // [[isoCode, name, [state, ...]], ...]
 
-// Thin wrapper around `country-state-city` (bundled dataset, no network
-// calls) so every location dropdown in the app (native location, current
-// residence, employment country, partner preferences) shares one source of
-// truth instead of each component keeping its own country/state list.
+// One source of truth for every location dropdown (native location, current
+// residence, employment country, partner preferences). The data is generated
+// from `country-state-city` by scripts/buildLocationData.mjs. Countries and
+// states are small and always available; cities are 100 times larger, so they
+// are loaded per country, when a state of that country is first selected.
+const cityFiles = import.meta.glob("./locations/cities/*.json", { import: "default" });
 
-export const getCountries = () =>
-  Country.getAllCountries().map((c) => ({ isoCode: c.isoCode, name: c.name }));
+const COUNTRIES = regions.map(([isoCode, name]) => ({ isoCode, name }));
+const regionByCountry = new Map(regions.map((region) => [region[1], region]));
 
-export const getStates = (countryName) => {
-  const country = Country.getAllCountries().find((c) => c.name === countryName);
-  if (!country) return [];
-  return State.getStatesOfCountry(country.isoCode).map((s) => ({ isoCode: s.isoCode, name: s.name }));
-};
+export const getCountries = () => COUNTRIES;
 
-export const getCities = (countryName, stateName) => {
-  const country = Country.getAllCountries().find((c) => c.name === countryName);
-  if (!country) return [];
-  const state = State.getStatesOfCountry(country.isoCode).find((s) => s.name === stateName);
-  if (!state) return [];
-  return City.getCitiesOfState(country.isoCode, state.isoCode).map((c) => c.name);
+export const getStates = (countryName) => regionByCountry.get(countryName)?.[2] ?? [];
+
+// Resolves to [] when there is no list for this place. Repeated calls reuse the
+// already loaded file.
+export const loadCities = async (countryName, stateName) => {
+  if (!stateName) return [];
+  const load = cityFiles[`./locations/cities/${regionByCountry.get(countryName)?.[0]}.json`];
+  const states = (await load?.()) ?? {};
+  return Object.hasOwn(states, stateName) ? states[stateName] : [];
 };
 
 // What to call the first-level administrative division for a given country —
@@ -41,13 +42,3 @@ export const hasFixedDistricts = (countryName, stateName) =>
 
 export const getDistricts = (countryName, stateName) =>
   hasFixedDistricts(countryName, stateName) ? KERALA_DISTRICTS : [];
-
-// Mirrors backend/routes/admin.js's deriveDivision — kept here too so the
-// member-facing self-edit form (which posts straight to backend/routes/
-// biodatas.js, a route this redesign doesn't touch) can still populate the
-// legacy permanentDivision/presentDivision fields that admin search/filter
-// and older display code read.
-export const deriveDivision = ({ country, state, district, city }) => {
-  if (country === "India" && state === "Kerala" && district) return district;
-  return [city, state, country].filter(Boolean).join(", ");
-};

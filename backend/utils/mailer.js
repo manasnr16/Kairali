@@ -14,6 +14,10 @@ function getTransporter() {
       user: process.env.SMTP_EMAIL,
       pass: process.env.SMTP_PASSWORD,
     },
+    // Callers wait for the send, so never hang on an unreachable mail server.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
   return transporter;
@@ -43,5 +47,21 @@ export async function sendOtpEmail(email, otp) {
         <p style="color: #555;">If you didn't request this, you can safely ignore this email.</p>
       </div>
     `,
+  });
+}
+
+// Alerts staff about a new "Get in Touch" message. Does nothing when SMTP is
+// not configured: the enquiry is still stored and visible in the admin panel.
+export async function sendEnquiryNotification({ name, email, message }) {
+  const fromAddress = process.env.SMTP_EMAIL;
+  if (!fromAddress || !process.env.SMTP_PASSWORD) return;
+
+  await getTransporter().sendMail({
+    from: { name: process.env.SMTP_FROM_NAME || "Kairali Match Makers", address: fromAddress },
+    to: process.env.CONTACT_NOTIFY_EMAIL || fromAddress,
+    replyTo: { name, address: email },
+    subject: "New website enquiry",
+    // Plain text only, so nothing a visitor types is ever interpreted as HTML.
+    text: `Name: ${name}\nEmail: ${email}\n\n${message}`,
   });
 }

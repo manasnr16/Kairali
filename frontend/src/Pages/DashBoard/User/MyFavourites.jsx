@@ -1,20 +1,28 @@
 import React, { useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import Swal from 'sweetalert2';
 import axiosInstance from '../../../Axios Instance/axios';
 import { AuthContext } from '../../../Contex/AuthProvider';
+
+const ProfileName = ({ bio }) =>
+  bio.available ? (
+    <Link to={`/biodata/${bio.bioId}`} className="text-maroon hover:underline">{bio.name}</Link>
+  ) : (
+    <span className="text-gray-500">No longer available</span>
+  );
 
 const MyFavouritesBiodata = () => {
   const { user } = useContext(AuthContext);
   const Authemail = user?.email;
 
   const fetchFavourites = async () => {
-    const res = await axiosInstance.get(`/myfevorites?email=${Authemail}`);
+    const res = await axiosInstance.get('/myfevorites');
     return res.data;
   };
 
   const { data: favourites = [], refetch, isLoading, isError } = useQuery({
-    queryKey: ['favourites'],
+    queryKey: ['favourites', Authemail],
     queryFn: fetchFavourites,
   });
 
@@ -34,7 +42,7 @@ const MyFavouritesBiodata = () => {
         await axiosInstance.delete(`/deletefevorite/${id}`);
         Swal.fire('Deleted!', 'Biodata has been removed.', 'success');
         refetch();
-      } catch (error) {
+      } catch {
         Swal.fire('Error', 'Failed to delete biodata.', 'error');
       }
     }
@@ -64,7 +72,7 @@ const MyFavouritesBiodata = () => {
                 <tr className="text-center">
                   <th className="px-2 py-3 text-sm font-semibold">Name</th>
                   <th className="px-2 py-3 text-sm font-semibold">Biodata ID</th>
-                  <th className="px-2 py-3 text-sm font-semibold">District</th>
+                  <th className="px-2 py-3 text-sm font-semibold">Location</th>
                   <th className="px-2 py-3 text-sm font-semibold">Profession</th>
                   <th className="px-2 py-3 text-sm font-semibold">Action</th>
                 </tr>
@@ -72,10 +80,12 @@ const MyFavouritesBiodata = () => {
               <tbody className="divide-y text-center divide-gray-200">
                 {favourites.map((bio) => (
                   <tr key={bio._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-2 py-5 text-sm">{bio.name}</td>
+                    <td className="px-2 py-5 text-sm">
+                      <ProfileName bio={bio} />
+                    </td>
                     <td className="px-2 py-5 text-sm">{bio.bioId}</td>
-                    <td className="px-2 py-5 text-sm">{bio.presentDivision}</td>
-                    <td className="px-2 py-5 text-sm">{bio.occupation}</td>
+                    <td className="px-2 py-5 text-sm">{bio.presentDivision || '—'}</td>
+                    <td className="px-2 py-5 text-sm">{bio.occupation || '—'}</td>
                     <td className="px-2 py-5 text-sm">
                       <button
                         onClick={() => handleDelete(bio._id)}
@@ -95,16 +105,17 @@ const MyFavouritesBiodata = () => {
             {favourites.map((bio) => (
               <div key={bio._id} className="bg-white shadow rounded-lg p-4">
                 <p className="text-sm">
-                  <span className="font-semibold">Name:</span> {bio.name}
+                  <span className="font-semibold">Name:</span>{' '}
+                  <ProfileName bio={bio} />
                 </p>
                 <p className="text-sm">
                   <span className="font-semibold">Biodata ID:</span> {bio.bioId}
                 </p>
                 <p className="text-sm">
-                  <span className="font-semibold">District:</span> {bio.presentDivision}
+                  <span className="font-semibold">Location:</span> {bio.presentDivision || '—'}
                 </p>
                 <p className="text-sm mb-2">
-                  <span className="font-semibold">Profession:</span> {bio.occupation}
+                  <span className="font-semibold">Profession:</span> {bio.occupation || '—'}
                 </p>
                 <button
                   onClick={() => handleDelete(bio._id)}

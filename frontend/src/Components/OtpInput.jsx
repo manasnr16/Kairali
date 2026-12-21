@@ -63,6 +63,7 @@ const OtpInput = ({ length = 6, value = '', onChange, disabled = false, error = 
           key={index}
           ref={(el) => (inputsRef.current[index] = el)}
           type="text"
+          aria-label={`Digit ${index + 1} of ${length}`}
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={1}

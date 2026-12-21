@@ -1,20 +1,27 @@
 import React, { useContext } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import Swal from 'sweetalert2';
 import axiosInstance from '../../../Axios Instance/axios';
 import { AuthContext } from '../../../Contex/AuthProvider';
 
 const MyContactRequest = () => {
-  const { biodata } = useContext(AuthContext);
+  const { user } = useContext(AuthContext);
 
-  const { data: requests = [], isLoading, refetch } = useQuery({
-    queryKey: ['allContactRequests', biodata?.bioId],
-    enabled: !!biodata?.bioId,
+  const { data: requests = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['myContactRequests', user?.email],
     queryFn: async () => {
-      const res = await axiosInstance.get(`/all-contact-request/${biodata.bioId}`);
+      const res = await axiosInstance.get('/my-contact-requests');
       return res.data;
     },
   });
+
+  // The requested profile's details, which the server sends once approved.
+  const contactValue = (req, key) => {
+    if (!req.available) return 'No longer available';
+    if (req.status !== 'approved') return 'After approval';
+    return req.contact?.[key] || 'Not provided';
+  };
 
   const handleDelete = (id) => {
     Swal.fire({
@@ -31,7 +38,7 @@ const MyContactRequest = () => {
           await axiosInstance.delete(`/all-contact-request/${id}`);
           Swal.fire('Deleted!', 'Your contact request has been deleted.', 'success');
           refetch();
-        } catch (err) {
+        } catch {
           Swal.fire('Failed!', 'Something went wrong.', 'error');
         }
       }
@@ -46,6 +53,8 @@ const MyContactRequest = () => {
 
       {isLoading ? (
         <p className="text-center text-gray-500">Loading...</p>
+      ) : isError ? (
+        <p className="text-center text-red-500">Failed to load data.</p>
       ) : requests.length === 0 ? (
         <div className="text-gray-500 mt-10 text-center">No contact requests found.</div>
       ) : (
@@ -66,8 +75,12 @@ const MyContactRequest = () => {
               <tbody className="divide-y text-center divide-gray-200">
                 {requests.map((req) => (
                   <tr key={req._id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-2 py-5 text-sm">{req.requestName || 'N/A'}</td>
-                    <td className="px-2 py-5 text-sm">{req.requestBioId}</td>
+                    <td className="px-2 py-5 text-sm">
+                      {req.available ? (
+                        <Link to={`/biodata/${req.biodataId}`} className="text-maroon hover:underline">{req.name || 'View profile'}</Link>
+                      ) : 'N/A'}
+                    </td>
+                    <td className="px-2 py-5 text-sm">{req.biodataId}</td>
                     <td className="px-2 py-5 text-sm">
                       {req.status === 'approved' ? (
                         <span className="text-green-600 font-medium">Approved</span>
@@ -76,10 +89,10 @@ const MyContactRequest = () => {
                       )}
                     </td>
                     <td className="px-2 py-5 text-sm">
-                      {req.status === 'approved' ? req.requestMobile : 'N/A'}
+                      {contactValue(req, 'mobile')}
                     </td>
                     <td className="px-2 py-5 text-sm break-all">
-                      {req.status === 'approved' ? req.requestEmail : 'N/A'}
+                      {contactValue(req, 'email')}
                     </td>
                     <td className="px-2 py-5 text-sm">
                       <button
@@ -100,10 +113,13 @@ const MyContactRequest = () => {
             {requests.map((req) => (
               <div key={req._id} className="bg-white shadow rounded-lg p-4">
                 <p className="text-sm">
-                  <span className="font-semibold">Name:</span> {req.requestName || 'N/A'}
+                  <span className="font-semibold">Name:</span>{' '}
+                  {req.available ? (
+                    <Link to={`/biodata/${req.biodataId}`} className="text-maroon hover:underline">{req.name || 'View profile'}</Link>
+                  ) : 'N/A'}
                 </p>
                 <p className="text-sm">
-                  <span className="font-semibold">Biodata ID:</span> {req.requestBioId}
+                  <span className="font-semibold">Biodata ID:</span> {req.biodataId}
                 </p>
                 <p className="text-sm">
                   <span className="font-semibold">Status:</span>{" "}
@@ -115,11 +131,11 @@ const MyContactRequest = () => {
                 </p>
                 <p className="text-sm">
                   <span className="font-semibold">Mobile:</span>{" "}
-                  {req.status === 'approved' ? req.requestMobile : 'N/A'}
+                  {contactValue(req, 'mobile')}
                 </p>
                 <p className="text-sm mb-2">
                   <span className="font-semibold">Email:</span>{" "}
-                  {req.status === 'approved' ? req.requestEmail : 'N/A'}
+                  {contactValue(req, 'email')}
                 </p>
                 <button
                   onClick={() => handleDelete(req._id)}

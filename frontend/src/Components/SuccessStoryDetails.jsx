@@ -5,11 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "../Axios Instance/axios";
 import Loader from "./Loader2";
 import { FaStar } from "react-icons/fa";
+import StoryPhoto from "./StoryPhoto";
 
 const SuccessStoryDetails = () => {
   const { storyId } = useParams();
-
-  console.log(storyId)
 
   const { data: story, isLoading, isError } = useQuery({
     queryKey: ["successStory", storyId],
@@ -23,7 +22,7 @@ const SuccessStoryDetails = () => {
   if (isLoading) return <Loader />;
   if (isError || !story)
     return (
-      <div className="text-center text-red-500 p-10">
+      <div className="text-center text-red-500 px-10 pt-40 pb-20 min-h-[60vh]">
         Failed to load success story.
       </div>
     );
@@ -34,11 +33,7 @@ const SuccessStoryDetails = () => {
         
         {/* Left: Image */}
         <div className="h-auto md:h-[100vh] md:sticky md:top-0 mt-12 md:mt-0 overflow-hidden rounded-xl">
-          <img
-            src={story.coupleImage}
-            alt="Couple"
-            className="w-full h-auto md:h-full object-cover rounded-xl"
-          />
+          <StoryPhoto story={story} className="w-full min-h-64 h-auto md:h-full rounded-xl" />
         </div>
 
         {/* Right: Content */}
@@ -53,7 +48,7 @@ const SuccessStoryDetails = () => {
           </p>
 
           <div className="flex items-center gap-1 mt-3">
-            {[...Array(story.rating)].map((_, i) => (
+            {Array.from({ length: story.rating || 0 }).map((_, i) => (
               <FaStar key={i} className="text-gold" />
             ))}
           </div>
@@ -65,9 +60,9 @@ const SuccessStoryDetails = () => {
 
           {/* Optional More Info */}
           <div className="mt-8 text-sm text-gray-600">
-            <p><strong>Groom Name:</strong> {story.groomName}</p>
-            <p><strong>Bride Name:</strong> {story.brideName}</p>
-            <p><strong>Location:</strong> {story.location}</p>
+            {story.groomName && <p><strong>Groom Name:</strong> {story.groomName}</p>}
+            {story.brideName && <p><strong>Bride Name:</strong> {story.brideName}</p>}
+            {story.location && <p><strong>Location:</strong> {story.location}</p>}
           </div>
 
           {/* Back Button */}

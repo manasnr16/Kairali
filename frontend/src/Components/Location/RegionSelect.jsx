@@ -38,7 +38,7 @@ const RegionSelect = ({ name, countryName }) => {
         >
           <option value="">{`Select ${label.toLowerCase()}`}</option>
           {states.map((s) => (
-            <option key={s.isoCode} value={s.name}>{s.name}</option>
+            <option key={s} value={s}>{s}</option>
           ))}
         </select>
       ) : (

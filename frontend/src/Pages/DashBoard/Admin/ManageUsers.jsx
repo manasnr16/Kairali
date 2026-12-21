@@ -14,9 +14,9 @@ const ManageUsers = () => {
   const { data, isLoading } = useQuery({
     queryKey: ["users", searchTerm, roleFilter, page],
     queryFn: async () => {
-      const res = await axiosInstance.get(
-        `/users?name=${searchTerm}&role=${roleFilter}&page=${page}&limit=${limit}`
-      );
+      const res = await axiosInstance.get("/users", {
+        params: { name: searchTerm, role: roleFilter, page, limit },
+      });
       return res.data;
     },
   });
@@ -39,9 +39,13 @@ const ManageUsers = () => {
     });
 
     if (result.isConfirmed) {
-      await axiosInstance.patch(`/make-admin/${email}`);
-      toast.success("User is now Admin");
-      queryClient.invalidateQueries(["users"]);
+      try {
+        await axiosInstance.patch(`/make-admin/${email}`);
+        toast.success("User is now Admin");
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+      } catch {
+        toast.error("Could not update this user. Please try again.");
+      }
     }
   };
 
@@ -55,9 +59,13 @@ const ManageUsers = () => {
     });
 
     if (result.isConfirmed) {
-      await axiosInstance.patch(`/make-premium/${email}`);
-      toast.success("User upgraded to Premium");
-      queryClient.invalidateQueries(["users"]);
+      try {
+        await axiosInstance.patch(`/make-premium/${email}`);
+        toast.success("User upgraded to Premium");
+        queryClient.invalidateQueries({ queryKey: ["users"] });
+      } catch {
+        toast.error("Could not update this user. Please try again.");
+      }
     }
   };
 
@@ -73,12 +81,12 @@ const ManageUsers = () => {
           type="text"
           placeholder="Search by name"
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
           className="border p-2 rounded w-full max-w-xs"
         />
         <select
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
+          onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
           className="border  px-10 rounded"
         >
           <option value="">All Roles</option>

@@ -56,7 +56,7 @@ export const OCCUPATIONS = [
 // (`race`) are kept as-is so existing profiles/API payloads stay compatible.
 export const RACES = ['Fair', 'Medium', 'Dark'];
 
-// Keep in sync with backend/routes/admin.js (PROFILE_IMAGE_MIN / _MAX).
+// Keep in sync with backend/utils/profileData.js (PROFILE_IMAGE_MIN / _MAX).
 export const IMAGE_RULES = {
   min: 1,
   max: 5,

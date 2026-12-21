@@ -6,7 +6,6 @@ const contactRequestSchema = new mongoose.Schema(
     requestBioId: { type: Number },
     requestEmail: { type: String },
     requestName: { type: String },
-    requestMobile: { type: String },
     transactionId: { type: String },
     status: { type: String, enum: ["pending", "approved"], default: "pending" },
   },

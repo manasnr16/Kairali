@@ -3,9 +3,18 @@ import axiosInstance from "../Axios Instance/axios";
 
 
 // Fetch Functions
-const fetchBiodatas = async () => {
-  const res = await axiosInstance.get("/biodatas");
-  return res.data;
+const countBiodatas = async (params) => {
+  const res = await axiosInstance.get("/biodatas", { params: { ...params, limit: 1 } });
+  return res.data.total;
+};
+
+const fetchBiodataCounts = async () => {
+  const [total, male, female] = await Promise.all([
+    countBiodatas(),
+    countBiodatas({ biodataType: "Male" }),
+    countBiodatas({ biodataType: "Female" }),
+  ]);
+  return { total, male, female };
 };
 
 const fetchPremiumMembers = async () => {
@@ -23,11 +32,15 @@ const fetchSuccessStories = async () => {
   return res.data;
 };
 
-// Main Custom Hook
+// Public pages need only the stories; the rest below is admin-only data.
+export const useSuccessStories = () =>
+  useQuery({ queryKey: ["successStories"], queryFn: fetchSuccessStories });
+
+// Admin dashboard numbers
 export const useDashboardStats = () => {
-  const { data: biodatas = [], isLoading: isLoadingBiodata } = useQuery({
-    queryKey: ["biodatas"],
-    queryFn: fetchBiodatas,
+  const { data: counts = { total: 0, male: 0, female: 0 }, isLoading: isLoadingBiodata } = useQuery({
+    queryKey: ["biodataCounts"],
+    queryFn: fetchBiodataCounts,
   });
 
   const { data: premiumMembers = [], isLoading: isLoadingPremium } = useQuery({
@@ -40,30 +53,21 @@ export const useDashboardStats = () => {
     queryFn: fetchContactRequests,
   });
 
-  const { data: successStories = [], isLoading: isLoadingMarriage } = useQuery({
-    queryKey: ["successStories"],
-    queryFn: fetchSuccessStories,
-  });
-
-  // console.log(successStories)
+  const { data: successStories = [], isLoading: isLoadingMarriage } = useSuccessStories();
 
   // Stats Calculation
-  const totalBiodata = biodatas.length;
-  const maleBiodata = biodatas.filter((b) => b.biodataType === "Male").length;
-  const femaleBiodata = biodatas.filter((b) => b.biodataType === "Female").length;
   const premiumBiodata = premiumMembers.length;
   const totalRevenue = contactRequests.length * 5;
   const marriageCount = successStories.length;
 
   return {
-    biodatas,
     premiumMembers,
     contactRequests,
     successStories,
     stats: {
-      totalBiodata,
-      maleBiodata,
-      femaleBiodata,
+      totalBiodata: counts.total,
+      maleBiodata: counts.male,
+      femaleBiodata: counts.female,
       premiumBiodata,
       totalRevenue,
       marriageCount,

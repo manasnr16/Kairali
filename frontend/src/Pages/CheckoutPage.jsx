@@ -1,5 +1,5 @@
 import React, { useContext, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import Swal from "sweetalert2";
 import axiosInstance from "../Axios Instance/axios";
 import { AuthContext } from "../Contex/AuthProvider";
@@ -10,7 +10,8 @@ import { AuthContext } from "../Contex/AuthProvider";
 // once payment is ready to wire back in.
 const CheckoutPage = () => {
   const { bioId } = useParams();
-  const { user, biodata } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const { user, biodata, isLoading } = useContext(AuthContext);
 
   const [loading, setLoading] = useState(false);
 
@@ -19,23 +20,14 @@ const CheckoutPage = () => {
     setLoading(true);
 
     try {
-      const contactData = {
-        biodataId: bioId,
-        requestBioId: biodata?.bioId,
-        requestEmail: biodata?.email,
-        requestName: biodata?.name,
-        requestMobile: biodata?.mobile,
-        transactionId: "free-during-dev",
-        status: "pending",
-      };
-
-      await axiosInstance.post("/contact-requests", contactData);
-      Swal.fire("Success", "Contact request submitted!", "success");
+      await axiosInstance.post("/contact-requests", { biodataId: bioId });
+      Swal.fire("Success", "Contact request submitted! The details appear here once it is approved.", "success");
+      navigate("/userDashboard/myContactRequest");
     } catch (err) {
       if (err?.response?.status === 409) {
         Swal.fire("Error", "You have already requested this contact info", "error");
       } else {
-        Swal.fire("Error", "Something went wrong. Please try again.", "error");
+        Swal.fire("Error", err?.response?.data?.message || "Something went wrong. Please try again.", "error");
       }
     } finally {
       setLoading(false);
@@ -72,11 +64,18 @@ const CheckoutPage = () => {
             Payment is temporarily disabled — submitting this request is free for now.
           </p>
 
+          {!isLoading && !biodata && (
+            <p className="text-sm text-red-600 text-center">
+              You need a biodata of your own before requesting contact details.{" "}
+              <Link to="/userDashboard/editbio" className="underline font-medium">Create it now</Link>
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || isLoading || !biodata}
             className={`w-full py-2 rounded text-white font-semibold ${
-              loading ? "bg-gray-400 cursor-not-allowed" : "bg-maroon hover:bg-maroon-dark"
+              loading || isLoading || !biodata ? "bg-gray-400 cursor-not-allowed" : "bg-maroon hover:bg-maroon-dark"
             }`}
           >
             {loading ? "Submitting..." : "Request Contact Info"}

@@ -6,6 +6,7 @@ import {
   FaUserEdit,
   FaEye,
   FaHeart,
+  FaRing,
   FaPaperPlane,
   FaDoorOpen,
   FaChevronRight,
@@ -28,6 +29,7 @@ const UserDashboardLayout = () => {
     { to: "/userDashboard/editbio", label: "Edit My Biodata", icon: <FaUserEdit /> },
     { to: "/userDashboard/myContactRequest", label: "Contact Requests", icon: <FaPaperPlane /> },
     { to: "/userDashboard/favourites", label: "Shortlisted Profiles", icon: <FaHeart /> },
+    { to: "/userDashboard/gotMarried", label: "Got Married", icon: <FaRing /> },
   ];
 
   const HandalLogOut =() =>{
@@ -39,9 +41,9 @@ const UserDashboardLayout = () => {
         });
       
       })
-      .catch((error) => {
+      .catch(() => {
         Swal.fire({
-          title: error.message,
+          title: "Could not log out. Please try again.",
           icon: "error",
         });
       });
@@ -87,7 +89,7 @@ const UserDashboardLayout = () => {
         {/* Mobile Navbar */}
         <div className="flex md:hidden items-center justify-between bg-cream p-4 shadow-md">
           <h2 className="text-xl font-bold text-maroon subtitle-font">User Dashboard</h2>
-          <button onClick={toggleDrawer} className="text-2xl text-gold-dark">
+          <button onClick={toggleDrawer} aria-label="Toggle menu" aria-expanded={drawerOpen} className="text-2xl text-gold-dark">
             {drawerOpen ? <FaTimes /> : <FaBars />}
           </button>
         </div>
@@ -100,7 +102,7 @@ const UserDashboardLayout = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-end mb-4">
-                <button onClick={toggleDrawer} className="text-2xl text-gold-dark">
+                <button onClick={toggleDrawer} aria-label="Close menu" className="text-2xl text-gold-dark">
                   <FaTimes />
                 </button>
               </div>
@@ -134,7 +136,7 @@ const UserDashboardLayout = () => {
         )}
 
         {/* Main Content */}
-        <main className="flex-1  p-3 items-center bg-white">
+        <main className="flex-1 min-w-0 p-3 items-center bg-white">
           <div className="flex justify-between items-center border-b-2 pb-4 lg:mx-10 border-gray-200">
             <div className="flex gap-1.5 md:gap-3 lg:gap-10 *:hover:text-gold-dark">
               <NavLink to="/" className="">Home </NavLink>

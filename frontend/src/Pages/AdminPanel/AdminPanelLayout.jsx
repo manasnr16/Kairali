@@ -1,6 +1,6 @@
 import React, { useContext, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { FaChartPie, FaUsers, FaUserPlus, FaSignOutAlt, FaBars, FaTimes, FaUserShield } from "react-icons/fa";
+import { FaChartPie, FaUsers, FaUserPlus, FaSignOutAlt, FaBars, FaTimes, FaUserShield, FaEnvelope, FaImages } from "react-icons/fa";
 import { AdminAuthContext } from "../../Contex/AdminAuthContext";
 import ScrollToTop from "../../Components/ScrollToTop";
 
@@ -8,6 +8,8 @@ const navItems = [
   { to: "/admin/dashboard", label: "Dashboard", icon: FaChartPie, end: true },
   { to: "/admin/dashboard/profiles", label: "Profiles", icon: FaUsers, end: true },
   { to: "/admin/dashboard/profiles/new", label: "Add Profile", icon: FaUserPlus },
+  { to: "/admin/dashboard/enquiries", label: "Enquiries", icon: FaEnvelope },
+  { to: "/admin/dashboard/unused-photos", label: "Unused Photos", icon: FaImages },
 ];
 
 const AdminPanelLayout = () => {

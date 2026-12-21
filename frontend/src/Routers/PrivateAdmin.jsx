@@ -4,12 +4,13 @@ import { AuthContext } from "../Contex/AuthProvider";
 
 
 const PrivateAdmin = ({ children }) => {
-  const { user, authChecked, authUser } = useContext(AuthContext);
+  const { user, authChecked, authUser, authUserLoading } = useContext(AuthContext);
   const location = useLocation();
 
   const isAdmin = authUser?.role === "admin";
 
-  if (!authChecked) {
+  // Also wait for the role, or a page refresh would bounce admins to "/".
+  if (!authChecked || authUserLoading) {
     return <div className="text-center mt-10 text-xl">Loading...</div>;
   }
 

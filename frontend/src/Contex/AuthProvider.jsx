@@ -11,15 +11,15 @@ import {
 import React, { createContext, useEffect, useState } from "react";
 import auth from "../Firebase/firebase.config";
 import { toast, Bounce } from "react-toastify";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "../Axios Instance/axios";
+import useImageUpload from "../Utils/useImageUpload";
 
 // Create context
 export const AuthContext = createContext({});
 
-const imgbbApiKey =  import.meta.env.VITE_IMGBB_API_KEY;
-
 const AuthProvider = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   // Tracks only "has Firebase told us the initial auth state yet?" — this is
@@ -30,39 +30,11 @@ const AuthProvider = ({ children }) => {
   // route behind an infinite spinner even though auth itself resolved fine.
   const [authChecked, setAuthChecked] = useState(false);
 
-  // 🖼️ Image Upload State
-  const [uploadedImageUrl, setUploadedImageUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
-
-  // 🔄 Upload Image Function
+  const { uploadImage: sendImage, uploading } = useImageUpload(axiosInstance, "/uploads");
   const uploadImage = async (file) => {
-    const formData = new FormData();
-    formData.append("image", file);
-    setUploading(true);
-
-    try {
-      const res = await fetch(`https://api.imgbb.com/1/upload?key=${imgbbApiKey}`, {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        const url = data.data.display_url;
-        setUploadedImageUrl(url);
-        SuccessTost("Image uploaded successfully!");
-        return url;
-      } else {
-        ErrorTost("Image upload failed");
-        return "";
-      }
-    } catch (error) {
-      console.error("Image upload error:", error);
-      ErrorTost("Upload error");
-      return "";
-    } finally {
-      setUploading(false);
-    }
+    const url = await sendImage(file);
+    SuccessTost("Image uploaded successfully!");
+    return url;
   };
 
   // ✅ Toast
@@ -122,10 +94,13 @@ const AuthProvider = ({ children }) => {
 
   const LogOut = () => {
     setLoading(true);
-    return signOut(auth).catch((error) => {
-      setLoading(false);
-      throw error;
-    });
+    return signOut(auth)
+      // The next person on this device must not see this member's cached data.
+      .then(() => queryClient.clear())
+      .catch((error) => {
+        setLoading(false);
+        throw error;
+      });
   };
 
   // Popups are blocked outright (or silently force-closed within
@@ -185,16 +160,14 @@ const AuthProvider = ({ children }) => {
 
 // manage role Authuser data section 
 
-  const { data: authUser = {}, refetch: refetchAuthUser } = useQuery({
+  const { data: authUser = {}, isLoading: authUserLoading, refetch: refetchAuthUser } = useQuery({
   queryKey: ["authUser", user?.email],
   enabled: !!user?.email,
   queryFn: async () => {
-    const res = await axiosInstance.get(`/authusers?email=${user?.email}`);
+    const res = await axiosInstance.get("/authusers", { params: { email: user?.email } });
     return res.data;
   },
 });
-
-  // console.log(authUser)
 
   // my biodata section 
   
@@ -202,15 +175,11 @@ const AuthProvider = ({ children }) => {
     const { data: biodata ,isLoading , isError , refetch: refetchBiodata, } = useQuery({
       queryKey: ['biodata', user?.email],
       queryFn: async () => {
-        const res = await axiosInstance.get(`/biodata?email=${user?.email}`);
+        const res = await axiosInstance.get("/biodata", { params: { email: user?.email } });
         return res.data.data;
       },
       enabled: !!user?.email,
     });
-
-  // console.log(biodata)
-  // console.log(biodata?.profileImage)
-  // console.log(biodata?.email)
 
   useEffect(() => {
   if (
@@ -218,18 +187,11 @@ const AuthProvider = ({ children }) => {
     biodata?.email 
     
   ) {
-    axiosInstance
-      .post("all-premium-members", biodata)
-      .then(() => {
-        // console.log("Premium member posted");
-      })
-      .catch((err) => {
-        if (err.response?.status !== 409) {
-          // console.error("Failed to post premium member:", err);
-        }
-      });
+    // Lists the biodata as premium if it was created after the approval. The
+    // server works out whose it is; 409 simply means it is listed already.
+    axiosInstance.post("/all-premium-members").catch(() => {});
   }
-}, [authUser?.isPremium, biodata]);
+}, [authUser?.isPremium, biodata?.email]);
 
   // ✅ All values provided to children
   const info = {
@@ -248,13 +210,13 @@ const AuthProvider = ({ children }) => {
     PasswordReset,
 
     // 🖼️ Image upload values
-    uploadedImageUrl,
     uploadImage,
     uploading,
    
     // user role manage section 
 
     authUser,
+    authUserLoading,
     refetchAuthUser,
 
     //my biodata value 

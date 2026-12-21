@@ -2,8 +2,8 @@ import { useFormContext } from "react-hook-form";
 import ProfileImagesField from "../ProfileImagesField";
 import { IMAGE_RULES } from "../../data/biodataOptions";
 
-const PhotosPublishingSection = ({ uploadImage, uploading }) => {
-  const { watch, setValue } = useFormContext();
+const PhotosPublishingSection = ({ uploadImage }) => {
+  const { watch, getValues, setValue } = useFormContext();
   const images = watch("images") || [];
 
   return (
@@ -14,8 +14,9 @@ const PhotosPublishingSection = ({ uploadImage, uploading }) => {
       <ProfileImagesField
         images={images}
         uploadImage={uploadImage}
-        uploading={uploading}
-        onChange={(urls) => setValue("images", urls, { shouldValidate: true })}
+        // getValues reads the form itself, so this is current even when an
+        // upload finishes after the user has moved to another tab.
+        onChange={(update) => setValue("images", update(getValues("images") || []), { shouldValidate: true })}
       />
     </div>
   );

@@ -1,16 +1,16 @@
-import React, { useContext, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate, useParams, Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import adminAxios from "../../Axios Instance/adminAxios";
-import { AuthContext } from "../../Contex/AuthProvider";
+import useImageUpload from "../../Utils/useImageUpload";
 import ProfileFormLayout from "../../Components/ProfileForm/ProfileFormLayout";
 import { biodataToFormValues } from "../../Components/ProfileForm/useProfileForm";
 import Loader2 from "../../Components/Loader2";
 
 const AdminEditProfilePage = () => {
   const { id } = useParams();
-  const { uploadImage, uploading } = useContext(AuthContext);
+  const { uploadImage, uploading } = useImageUpload(adminAxios, "/admin/uploads");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);

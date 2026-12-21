@@ -1,12 +1,13 @@
 import React from 'react';
 import { FaStar } from 'react-icons/fa';
-import { useDashboardStats } from '../Utils/Utils';
+import StoryPhoto from "./StoryPhoto";
+import { useSuccessStories } from '../Utils/Utils';
 import Loader from './Loader';
 import { Link } from 'react-router';
 
 
 const SuccessStory = () => {
-  const { successStories, loading } = useDashboardStats();
+  const { data: successStories = [], isLoading: loading } = useSuccessStories();
 
   if (loading) return <Loader></Loader>;
 
@@ -30,11 +31,7 @@ const SuccessStory = () => {
             key={story._id}
             className="overflow-hidden transition duration-300"
           >
-            <img
-              src={story.coupleImage}
-              alt="Couple"
-              className="w-full h-64 object-cover"
-            />
+            <StoryPhoto story={story} className="w-full h-64" />
             <div className="pt-5">
               <p className="text-sm text-gold-dark font-semibold uppercase mb-1">
                 {new Date(story.marriageDate).toDateString()}
@@ -50,9 +47,11 @@ const SuccessStory = () => {
               <p className="text-gray-600 text-sm leading-relaxed line-clamp-3 mb-4">
                 {story.story}
               </p>
-              <Link to={`/success-story/${story._id}`}>
-                <button className="bg-ink text-white text-xs px-4 py-2 uppercase font-semibold tracking-wide hover:bg-maroon-dark"
-                >Read More</button>
+              <Link
+                to={`/success-story/${story._id}`}
+                className="inline-block bg-ink text-white text-xs px-4 py-2 uppercase font-semibold tracking-wide hover:bg-maroon-dark"
+              >
+                Read More
               </Link>
               
             </div>

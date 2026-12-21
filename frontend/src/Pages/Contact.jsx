@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import Swal from "sweetalert2";
+import axiosInstance from "../Axios Instance/axios";
+import SocialLinks from "../Components/SocialLinks";
+import { mailLink, siteConfig, telLink, whatsappLink } from "../data/siteConfig";
+import { ENQUIRY_LIMITS, validateEnquiry } from "../Utils/validateEnquiry";
 import {
   FaPhoneAlt,
   FaEnvelope,
   FaMapMarkerAlt,
   FaWhatsapp,
-  FaFacebookF,
-  FaTwitter,
   FaUser,
   FaChevronDown,
   FaPaperPlane,
@@ -16,19 +18,19 @@ const infoCards = [
   {
     icon: <FaPhoneAlt />,
     label: "Call Us",
-    value: "+91 63629 46419",
-    href: "tel:+916362946419",
+    value: siteConfig.phone,
+    href: telLink(),
   },
   {
     icon: <FaEnvelope />,
     label: "Email Us",
-    value: "help@kairalimatchmakers.com",
-    href: "mailto:help@kairalimatchmakers.com",
+    value: siteConfig.email,
+    href: mailLink(),
   },
   {
     icon: <FaMapMarkerAlt />,
     label: "Visit Us",
-    value: "Kochi, Kerala, India",
+    value: siteConfig.address,
     href: null,
   },
 ];
@@ -48,37 +50,67 @@ const faqs = [
   },
   {
     q: "How quickly will I hear back after sending a message?",
-    a: "Our team typically responds within one to two business days. For urgent queries, reach out over WhatsApp or phone.",
+    a: "Our team typically responds within one to two business days. For urgent queries, please call us.",
   },
 ];
 
+const EMPTY_FORM = { name: "", email: "", message: "" };
+
+const fieldClass = (error) =>
+  `rounded-lg border ${error ? "border-red-500" : "border-gray-200"} focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition`;
+
+const FieldError = ({ id, message }) =>
+  message ? <p id={id} role="alert" className="text-red-600 text-sm mt-1">{message}</p> : null;
+
 const Contact = () => {
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
+    const invalid = validateEnquiry(form);
+    setErrors(invalid);
+    const firstInvalid = Object.keys(invalid)[0];
+    if (firstInvalid) {
+      e.currentTarget.elements[firstInvalid].focus();
+      return;
+    }
+
     setSubmitting(true);
-
-    // No backend endpoint exists for this form yet — kept as a local
-    // acknowledgement, same as before, just with a brief pending state
-    // so the button doesn't feel instant/unresponsive.
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    Swal.fire({
-      icon: "success",
-      title: "Message Sent!",
-      text: "Thank you for contacting Kairali Match Makers. We will get back to you as soon as possible.",
-      confirmButtonColor: "#7A1F2B", // maroon
-    });
-
-    setForm({ name: "", email: "", message: "" });
-    setSubmitting(false);
+    try {
+      await axiosInstance.post("/contact-enquiries", form);
+      setForm(EMPTY_FORM);
+      Swal.fire({
+        icon: "success",
+        title: "Message Sent!",
+        text: "Thank you for contacting Kairali Match Makers. We will get back to you as soon as possible.",
+        confirmButtonColor: "#7A1F2B", // maroon
+      });
+    } catch (error) {
+      // What the visitor typed stays in the form so they can simply retry.
+      const { status, data } = error.response || {};
+      setErrors(data?.errors || {});
+      Swal.fire({
+        icon: status === 409 ? "info" : "error",
+        title: status === 409 ? "Already received" : "Message not sent",
+        text: !error.response
+          ? "We could not reach the server. Please check your connection and try again."
+          : data?.message || "Something went wrong on our side. Please try again in a few minutes.",
+        confirmButtonColor: "#7A1F2B",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -121,73 +153,92 @@ const Contact = () => {
               );
             })}
 
-            {/* WhatsApp CTA */}
-            <div className="bg-gradient-to-br from-maroon to-maroon-dark rounded-2xl p-6 text-white shadow-sm">
-              <p className="subtitle-font text-lg mb-1">Prefer WhatsApp?</p>
-              <p className="text-white/70 text-sm mb-4 poppins">
-                Message us directly for a quick response.
-              </p>
-              <a
-                href="#"
-                className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-300"
-              >
-                <FaWhatsapp size={18} /> Chat on WhatsApp
-              </a>
-            </div>
-
-            {/* Social */}
-            <div className="flex items-center gap-3 pt-1">
-              <span className="text-sm text-gray-500 poppins">Follow us:</span>
-              {[<FaFacebookF key="fb" />, <FaTwitter key="tw" />, <FaWhatsapp key="wa" />].map((icon, i) => (
+            {/* WhatsApp CTA — shown once a number is set in siteConfig */}
+            {whatsappLink() && (
+              <div className="bg-gradient-to-br from-maroon to-maroon-dark rounded-2xl p-6 text-white shadow-sm">
+                <p className="subtitle-font text-lg mb-1">Prefer WhatsApp?</p>
+                <p className="text-white/70 text-sm mb-4 poppins">
+                  Message us directly for a quick response.
+                </p>
                 <a
-                  key={i}
-                  href="#"
-                  className="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center text-gold-dark hover:bg-gold hover:text-white transition-colors duration-300 text-sm"
+                  href={whatsappLink()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-300"
                 >
-                  {icon}
+                  <FaWhatsapp size={18} aria-hidden="true" /> Chat on WhatsApp
                 </a>
-              ))}
-            </div>
+              </div>
+            )}
+
+            <SocialLinks
+              label={<span className="text-sm text-gray-500 poppins">Follow us:</span>}
+              className="flex items-center gap-3 pt-1"
+              linkClassName="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center text-gold-dark hover:bg-gold hover:text-white transition-colors duration-300 text-sm"
+            />
           </div>
 
           {/* Right: form */}
           <div className="lg:col-span-3 bg-white rounded-2xl shadow-lg p-6 sm:p-8">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="relative">
-                <FaUser className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  name="name"
-                  placeholder="Your Name"
-                  value={form.name}
-                  onChange={handleChange}
-                  required
-                  className="w-full pl-11 pr-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition"
-                />
+            <form onSubmit={handleSubmit} noValidate aria-label="Contact form" className="space-y-5">
+              <div>
+                <div className="relative">
+                  <FaUser aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="Your Name"
+                    aria-label="Your Name"
+                    autoComplete="name"
+                    maxLength={ENQUIRY_LIMITS.name}
+                    value={form.name}
+                    onChange={handleChange}
+                    required
+                    aria-invalid={!!errors.name}
+                    aria-describedby="name-error"
+                    className={`w-full pl-11 pr-4 py-3 ${fieldClass(errors.name)}`}
+                  />
+                </div>
+                <FieldError id="name-error" message={errors.name} />
               </div>
 
-              <div className="relative">
-                <FaEnvelope className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Your Email"
-                  value={form.email}
-                  onChange={handleChange}
-                  required
-                  className="w-full pl-11 pr-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition"
-                />
+              <div>
+                <div className="relative">
+                  <FaEnvelope aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="email"
+                    name="email"
+                    placeholder="Your Email"
+                    aria-label="Your Email"
+                    autoComplete="email"
+                    maxLength={ENQUIRY_LIMITS.email}
+                    value={form.email}
+                    onChange={handleChange}
+                    required
+                    aria-invalid={!!errors.email}
+                    aria-describedby="email-error"
+                    className={`w-full pl-11 pr-4 py-3 ${fieldClass(errors.email)}`}
+                  />
+                </div>
+                <FieldError id="email-error" message={errors.email} />
               </div>
 
-              <textarea
-                name="message"
-                rows="5"
-                placeholder="Your Message"
-                value={form.message}
-                onChange={handleChange}
-                required
-                className="w-full p-4 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition resize-none"
-              ></textarea>
+              <div>
+                <textarea
+                  name="message"
+                  rows="5"
+                  placeholder="Your Message"
+                  aria-label="Your Message"
+                  maxLength={ENQUIRY_LIMITS.message}
+                  value={form.message}
+                  onChange={handleChange}
+                  required
+                  aria-invalid={!!errors.message}
+                  aria-describedby="message-error"
+                  className={`w-full p-4 resize-none ${fieldClass(errors.message)}`}
+                ></textarea>
+                <FieldError id="message-error" message={errors.message} />
+              </div>
 
               <button
                 type="submit"
@@ -228,6 +279,7 @@ const Contact = () => {
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : i)}
+                    aria-expanded={isOpen}
                     className="w-full flex items-center justify-between gap-4 text-left px-5 py-4"
                   >
                     <span className="font-medium text-ink">{faq.q}</span>

@@ -6,6 +6,7 @@ import axiosInstance from '../../../Axios Instance/axios';
 import Swal from 'sweetalert2';
 import Loader from '../../../Components/Loader';
 import Avatar from '../../../Components/Avatar';
+import { shareProfile } from '../../../Utils/shareProfile';
 import {
   FaPhoneAlt,
   FaEnvelope,
@@ -92,22 +93,20 @@ const ViewBiodata = () => {
     }
   };
 
-  const handleShare = async () => {
-    const url = `${window.location.origin}/biodata/${biodata.bioId}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `${biodata.name}'s Biodata`, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      Swal.fire({ title: 'Link copied!', text: url, icon: 'success', timer: 2000, showConfirmButton: false });
-    } catch {
-      // user cancelled the native share sheet — nothing to do
-    }
-  };
-
   if (isLoading) return <Loader />;
-  if (isError || !biodata) return <p className="text-center py-10 text-red-500">Biodata not found.</p>;
+  if (isError) {
+    return <p className="text-center py-10 text-red-500">We could not load your biodata. Please refresh the page.</p>;
+  }
+  if (!biodata) {
+    return (
+      <div className="text-center px-4 py-16">
+        <p className="text-gray-600 mb-4">You have not created your biodata yet.</p>
+        <Link to="/userDashboard/editbio" className="inline-block bg-maroon hover:bg-maroon-dark text-white px-5 py-2 rounded-lg">
+          Create Your Biodata
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="px-3 sm:px-4 lg:px-6 py-8 max-w-6xl mx-auto">
@@ -149,7 +148,7 @@ const ViewBiodata = () => {
                 <FaUserEdit /> Edit Profile
               </Link>
               <button
-                onClick={handleShare}
+                onClick={() => shareProfile(biodata.bioId)}
                 className="flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg transition"
               >
                 <FaShareAlt /> Share
