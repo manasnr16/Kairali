@@ -16,7 +16,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import Admin from "../models/Admin.js";
 
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 8;
 const USAGE = 'Usage: node scripts/createAdmin.js <username> [--name "<Display Name>"]';
 
 function askHidden(question) {
