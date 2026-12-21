@@ -43,6 +43,9 @@ async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { name: { type: "string" } } });
   // Also catches the old form that had the password as the second argument.
   if (positionals.length !== 1) throw new Error(`${USAGE}\nDo not put the password on the command line.`);
+  if (!process.env.MONGODB_URI) {
+    throw new Error("MONGODB_URI is not set. Put it in backend/.env (copy it from your hosting settings) and run this again.");
+  }
 
   const password = await readPassword();
   if (password.length < MIN_LENGTH) throw new Error(`The password must have at least ${MIN_LENGTH} characters`);
