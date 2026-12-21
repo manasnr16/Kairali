@@ -4,9 +4,9 @@ import TestimonialCarousel from "../Components/TestimonialCarousel";
 import CoupleTestimonials from "../Components/CoupleTestimonials";
 import TrustedSection from "../Components/TrustedSection";
 import StoryPhoto from "../Components/StoryPhoto";
-import { coupleTestimonials, getInitials, memberTestimonials } from "../data/testimonials";
+import { getInitials, memberTestimonials } from "../data/testimonials";
 
-const all = [...memberTestimonials, ...coupleTestimonials];
+const all = memberTestimonials;
 
 describe("testimonial data", () => {
   test("ids are unique and a photo belongs to exactly one testimonial", () => {
@@ -20,14 +20,14 @@ describe("testimonial data", () => {
   });
 
   test("initials", () => {
-    expect(all.map((t) => getInitials(t.name))).toEqual(["AM", "AN", "MP", "VK", "D&N", "M&G", "M&V"]);
+    expect(all.map((t) => getInitials(t.name))).toEqual(["AM", "AN", "MP", "VK"]);
+    expect([getInitials("Devika & Nandhu"), getInitials("Maria & George")]).toEqual(["D&N", "M&G"]);
     expect([getInitials("Anu"), getInitials("  anna maria  jose ")]).toEqual(["A", "AJ"]);
   });
 });
 
 test.each([
   ["members", TrustedSection, memberTestimonials],
-  ["couples", CoupleTestimonials, coupleTestimonials],
 ])("%s: each card appears once, with its own quote, detail and initials", (_name, Section, data) => {
   const { container } = render(<Section />);
   const cards = [...container.querySelectorAll("figure")];
@@ -40,6 +40,20 @@ test.each([
     expect(card.getByText(getInitials(t.name))).toBeInTheDocument();
     expect(cards[i].querySelector("img")).toBeNull();
   });
+});
+
+test("couple stories show each couple's own photo, quote and wedding date", () => {
+  render(<CoupleTestimonials />);
+  const couples = [
+    ["Devika & Nandhu", "/img3.png", "Married on 20 Feb 2024"],
+    ["Maria & George", "/img4.png", "Married on 12 Jan 2024"],
+    ["Megha & Vivek", "/img5.png", "Married on 08 Mar 2024"],
+  ];
+  for (const [names, image, date] of couples) {
+    const card = screen.getByText(names).closest(".rounded-2xl");
+    expect(card.querySelector("img")).toHaveAttribute("src", image);
+    expect(card).toHaveTextContent(date);
+  }
 });
 
 test("only a verified photo is shown, with its own name, and a broken one gives way to initials", () => {

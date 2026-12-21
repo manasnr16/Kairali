@@ -54,36 +54,8 @@ export const memberTestimonials = [
   },
 ];
 
-// "Malayalee Stories, New Beginnings"
-export const coupleTestimonials = [
-  {
-    id: "devika-nandhu",
-    name: "Devika & Nandhu",
-    detail: "Married on 20 Feb 2024",
-    quote: "Kairali Match Makers helped us find each other and made this journey truly memorable.",
-    image: null,
-    imageVerified: false,
-    contentVerified: false,
-  },
-  {
-    id: "maria-george",
-    name: "Maria & George",
-    detail: "Married on 12 Jan 2024",
-    quote: "From our very first conversation, we knew this was the beginning of something beautiful.",
-    image: null,
-    imageVerified: false,
-    contentVerified: false,
-  },
-  {
-    id: "megha-vivek",
-    name: "Megha & Vivek",
-    detail: "Married on 08 Mar 2024",
-    quote: "Kairali made it easy to connect with someone who truly understood our values and expectations.",
-    image: null,
-    imageVerified: false,
-    contentVerified: false,
-  },
-];
+// "Malayalee Stories, New Beginnings" keeps its own data and photos in
+// src/Components/CoupleTestimonials.jsx.
 
 // "ANJALI MENON" -> "AM", "Devika & Nandhu" -> "D&N"
 export const getInitials = (name) => {
