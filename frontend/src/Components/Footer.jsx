@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { FaEnvelope, FaPhoneAlt, FaMapMarkerAlt } from 'react-icons/fa';
+import { mailLink, siteConfig, telLink } from '../data/siteConfig';
 
 const Footer = () => {
   return (
@@ -48,13 +49,13 @@ const Footer = () => {
               <h2 className="mb-6 text-sm font-semibold uppercase text-gold">Legal</h2>
               <ul className="text-white font-medium">
                 <li className="mb-4">
-                  <a href="#" className="hover:underline hover:text-gold transition-colors">Privacy Policy</a>
+                  <Link to="/privacy-policy" className="hover:underline hover:text-gold transition-colors">Privacy Policy</Link>
                 </li>
                 <li className="mb-4">
-                  <a href="#" className="hover:underline hover:text-gold transition-colors">Terms of Service</a>
+                  <Link to="/terms-of-service" className="hover:underline hover:text-gold transition-colors">Terms of Service</Link>
                 </li>
                 <li>
-                  <a href="#" className="hover:underline hover:text-gold transition-colors">Safety Guidelines</a>
+                  <Link to="/safety-guidelines" className="hover:underline hover:text-gold transition-colors">Safety Guidelines</Link>
                 </li>
               </ul>
             </div>
@@ -63,19 +64,19 @@ const Footer = () => {
               <ul className="text-white font-medium space-y-4">
                 <li className="flex items-start gap-2">
                   <FaEnvelope className="mt-1 text-gold shrink-0" />
-                  <a href="mailto:help@kairalimatchmakers.com" className="hover:underline hover:text-gold transition-colors break-all">
-                    help@kairalimatchmakers.com
+                  <a href={mailLink()} className="hover:underline hover:text-gold transition-colors break-all">
+                    {siteConfig.email}
                   </a>
                 </li>
                 <li className="flex items-start gap-2">
                   <FaPhoneAlt className="mt-1 text-gold shrink-0" />
-                  <a href="tel:+916362946419" className="hover:underline hover:text-gold transition-colors">
-                    +91 63629 46419
+                  <a href={telLink()} className="hover:underline hover:text-gold transition-colors">
+                    {siteConfig.phone}
                   </a>
                 </li>
                 <li className="flex items-start gap-2">
                   <FaMapMarkerAlt className="mt-1 text-gold shrink-0" />
-                  <span>Kochi, Kerala, India</span>
+                  <span>{siteConfig.address}</span>
                 </li>
               </ul>
             </div>

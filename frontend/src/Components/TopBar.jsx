@@ -1,4 +1,5 @@
-import { FaFacebookF, FaTwitter, FaWhatsapp } from "react-icons/fa";
+import { mailLink, siteConfig, telLink } from "../data/siteConfig";
+import SocialLinks from "./SocialLinks";
 
 const TopBar = () => {
   return (
@@ -6,28 +7,20 @@ const TopBar = () => {
       <div className="max-w-screen-xl   mx-auto text-white text-sm px-4 py-2 hidden md:flex justify-between items-center font-poppins">
         {/* Left Side: Contact Info */}
         <div className="flex items-center gap-6">
-          <span className="flex items-center gap-1">
-            <span className="text-lg">📞</span>
-            <span>+91 63629 46419</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="text-lg">✉️</span>
-            <span>help@kairalimatchmakers.com</span>
-          </span>
+          <a href={telLink()} className="flex items-center gap-1 hover:text-gold transition-colors duration-200">
+            <span className="text-lg" aria-hidden="true">📞</span>
+            <span>{siteConfig.phone}</span>
+          </a>
+          <a href={mailLink()} className="flex items-center gap-1 hover:text-gold transition-colors duration-200">
+            <span className="text-lg" aria-hidden="true">✉️</span>
+            <span>{siteConfig.email}</span>
+          </a>
         </div>
 
-       
-        <div className="flex items-center gap-4">
-          <a href="#" className="hover:text-gold transition-colors duration-200">
-            <FaFacebookF />
-          </a>
-          <a href="#" className="hover:text-gold transition-colors duration-200">
-            <FaTwitter />
-          </a>
-          <a href="#" className="hover:text-gold transition-colors duration-200">
-            <FaWhatsapp />
-          </a>
-        </div>
+        <SocialLinks
+          className="flex items-center gap-4"
+          linkClassName="hover:text-gold transition-colors duration-200"
+        />
       </div>
     </div>
   );

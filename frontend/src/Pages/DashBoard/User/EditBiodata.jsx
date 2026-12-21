@@ -1,107 +1,88 @@
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../../../Contex/AuthProvider';
 import axiosInstance from '../../../Axios Instance/axios';
 import Swal from 'sweetalert2';
-import { useDashboardStats } from '../../../Utils/Utils';
 import ProfileFormLayout from '../../../Components/ProfileForm/ProfileFormLayout';
 import { biodataToFormValues } from '../../../Components/ProfileForm/useProfileForm';
-import { deriveDivision } from '../../../data/locationService';
 
 const EditBiodata = () => {
-  const { uploadImage, uploading, user, biodata, refetchBiodata } = useContext(AuthContext);
-  const { contactRequests } = useDashboardStats();
+  const { uploadImage, uploading, user, refetchBiodata, refetchAuthUser } = useContext(AuthContext);
   const [isEditing, setIsEditing] = useState(false);
   const [initialValues, setInitialValues] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const fetchBiodata = async () => {
-      try {
-        const res = await axiosInstance.get(`/biodata?email=${user?.email}`);
-        if (res.data?.success) {
-          setIsEditing(true);
-          setInitialValues(biodataToFormValues(res.data.data));
-        } else {
-          setIsEditing(false);
-          setInitialValues({});
-        }
-      } catch {
-        setIsEditing(false);
-        setInitialValues({});
-      }
-    };
+  const [loadFailed, setLoadFailed] = useState(false);
 
-    if (user?.email) fetchBiodata();
-  }, [user]);
+  const email = user?.email;
+  const displayName = user?.displayName;
+
+  const loadBiodata = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      const res = await axiosInstance.get('/biodata', { params: { email } });
+      if (res.data?.success) {
+        setIsEditing(true);
+        setInitialValues(biodataToFormValues(res.data.data));
+      } else {
+        setIsEditing(false);
+        setInitialValues({ email, name: displayName || '' });
+      }
+    } catch {
+      // Never fall back to an empty "create" form here: the member may well
+      // have a biodata that just could not be loaded.
+      setLoadFailed(true);
+    }
+  }, [email, displayName]);
+
+  useEffect(() => {
+    if (email) loadBiodata();
+  }, [email, loadBiodata]);
 
   const onSave = async ({ values }) => {
-    if (!user?.email) return;
+    if (!email) return;
     setSubmitting(true);
 
-    const data = {
-      ...values,
-      email: user.email,
-      profileImage: values.images?.[0] || '',
-      permanentDivision: deriveDivision({
-        country: values.nativeCountry, state: values.nativeState, district: values.nativeDistrict, city: values.nativeCity,
-      }),
-      presentDivision: deriveDivision({
-        country: values.currentCountry, state: values.currentState, district: values.currentDistrict, city: values.currentCity,
-      }),
-      expectedPartnerAge: values.preferredAgeMin,
-    };
-    // These are only used to drive the feet/inches selectors, not stored directly.
-    delete data.heightFeet;
-    delete data.heightInches;
-
-    const updateName = { name: data.name };
-
     try {
-      let res;
-
+      // The server takes the owner from the session, and works out the age and
+      // the legacy division fields itself.
       if (isEditing) {
-        res = await axiosInstance.patch(`/update-biodata/${user.email}`, data);
+        await axiosInstance.patch(`/update-biodata/${encodeURIComponent(email)}`, values);
       } else {
-        res = await axiosInstance.post('/add-biodata', data);
-        await axiosInstance.patch(`/update-user-name/${user.email}`, updateName);
+        await axiosInstance.post('/add-biodata', values);
       }
+      const wasEditing = isEditing;
+      setIsEditing(true); // saving again must update, not create a second one
+      await axiosInstance.patch(`/update-user-name/${encodeURIComponent(email)}`, { name: values.name });
+      await Promise.all([refetchBiodata(), refetchAuthUser()]);
 
-      if (biodata) {
-        await axiosInstance.patch(`/update-user-name/${user.email}`, updateName);
-
-        if (Array.isArray(contactRequests)) {
-          const hasRequest = contactRequests.some(
-            (req) => req.requestEmail === user.email
-          );
-
-          if (hasRequest) {
-            await axiosInstance.patch(`/update-contact-request-name/${user.email}`, updateName);
-          }
-        }
-      }
-
-      await refetchBiodata();
-
-      if ((res?.status === 200 || res?.status === 201) && res?.data?.success !== false) {
-        Swal.fire({
-          icon: 'success',
-          title: 'Success!',
-          text: isEditing ? 'Biodata updated successfully.' : 'Biodata submitted successfully.',
-          confirmButtonColor: '#7A1F2B',
-          confirmButtonText: 'OK',
-        });
-      }
+      Swal.fire({
+        icon: 'success',
+        title: 'Success!',
+        text: wasEditing ? 'Biodata updated successfully.' : 'Biodata submitted successfully.',
+        confirmButtonColor: '#7A1F2B',
+        confirmButtonText: 'OK',
+      });
     } catch (error) {
-      const message = error.response?.data?.message || error.message || 'Something went wrong';
       Swal.fire({
         icon: 'error',
-        title: 'Oops...',
-        text: message,
+        title: 'Biodata not saved',
+        text: error.response?.data?.message || 'We could not reach the server. Please try again.',
       });
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (loadFailed) {
+    return (
+      <div className="px-4 py-16 text-center">
+        <p className="text-red-600 mb-4">We could not load your biodata.</p>
+        <button type="button" onClick={loadBiodata} className="bg-maroon hover:bg-maroon-dark text-white px-5 py-2 rounded-lg">
+          Try Again
+        </button>
+      </div>
+    );
+  }
 
   if (!initialValues) {
     return <div className="px-4 sm:px-6 md:px-8 py-10 text-center text-gray-500">Loading…</div>;

@@ -35,8 +35,8 @@ const ApprovedPremium = () => {
           text: `${email} is now a premium user.`,
         });
 
-        queryClient.invalidateQueries(["premiumRequests"]);
-      } catch (error) {
+        queryClient.invalidateQueries({ queryKey: ["premiumRequests"] });
+      } catch {
         Swal.fire({
           icon: "error",
           title: "Oops...",

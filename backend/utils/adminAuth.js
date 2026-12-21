@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import Admin from "../models/Admin.js";
 
 const TOKEN_TTL = "8h";
 
@@ -19,7 +20,9 @@ export function signAdminToken(admin) {
 }
 
 // Protects every /admin/* route below it. Expects "Authorization: Bearer <token>".
-export function requireAdminAuth(req, res, next) {
+// The account is looked up every time, so deleting an admin or changing a
+// password ends existing sessions at once instead of after the token expires.
+export async function requireAdminAuth(req, res, next) {
   const header = req.headers.authorization || "";
   const [scheme, token] = header.split(" ");
 
@@ -27,10 +30,20 @@ export function requireAdminAuth(req, res, next) {
     return res.status(401).json({ message: "Admin authentication required" });
   }
 
+  const secret = getSecret();
+  const invalid = () => res.status(401).json({ message: "Invalid or expired admin session" });
+  let claims;
   try {
-    req.admin = jwt.verify(token, getSecret());
-    next();
+    claims = jwt.verify(token, secret, { algorithms: ["HS256"] });
   } catch {
-    return res.status(401).json({ message: "Invalid or expired admin session" });
+    return invalid();
   }
+
+  const admin = await Admin.findById(claims.sub).select("username role passwordChangedAt").lean();
+  // `iat` is in whole seconds.
+  const changedAt = Math.floor((admin?.passwordChangedAt?.getTime() || 0) / 1000);
+  if (!admin || claims.iat < changedAt) return invalid();
+
+  req.admin = { sub: String(admin._id), username: admin.username, role: admin.role };
+  next();
 }

@@ -5,6 +5,7 @@ import AuthProvider from './Contex/AuthProvider';
 import { RouterProvider } from 'react-router';
 import { router } from './Routers/Router';
 import Loader from './Components/Loader';
+import { ToastContainer } from 'react-toastify';
 
 // ✅ TanStack Query Client
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')).render(
         <Suspense fallback={<Loader />}>
           <RouterProvider router={router} />
         </Suspense>
+        <ToastContainer />
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>

@@ -54,6 +54,9 @@ const PremiumMembers = () => {
           </select>
         </div>
 
+        {sortedMembers.length === 0 && (
+          <p className="text-center text-gray-500 py-8">Featured profiles will appear here soon.</p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {sortedMembers.map((member) => (
             <MemberCard key={member._id} member={member} />

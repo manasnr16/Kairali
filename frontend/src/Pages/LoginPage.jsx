@@ -8,6 +8,7 @@ import { AuthContext } from '../Contex/AuthProvider';
 import Swal from 'sweetalert2';
 import axiosInstance from '../Axios Instance/axios';
 import auth from '../Firebase/firebase.config';
+import { describeAuthError } from '../Utils/authErrors';
 
 const provider = new GoogleAuthProvider();
 
@@ -33,12 +34,14 @@ const describeGoogleError = (error) => {
 const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
+  const { pathname = "/", search = "" } = location.state?.from || {};
+  const from = pathname + search;
 
   const {
     SigninWithGoogle,
     setUser,
     LoginUser,
+    LogOut,
     PasswordReset,
   } = useContext(AuthContext);
 
@@ -52,32 +55,33 @@ const LoginPage = () => {
     setLoading(true);
     setLoginError('');
 
-    const { email, password } = data;
-
     try {
-      LoginUser(email, password)
-        .then((result) => {
-          setUser(result.user);
-          Swal.fire({
-            title: "Login Successfully!",
-            icon: "success",
-            draggable: true,
-          });
-          setTimeout(() => {
-            navigate(from, { replace: true });
-          }, 1000);
-        })
-        .catch((error) => {
-          setLoginError('Invalid email or password. Please try again.');
-          Swal.fire({
-            title: `${error.message}`,
-            icon: "error",
-            draggable: true,
-          });
-        })
-        .finally(() => setLoading(false));
-    } catch {
-      setLoginError('Login failed. Please check your credentials.');
+      const result = await LoginUser(data.email.trim(), data.password);
+      setUser(result.user);
+
+      // Signed in with Firebase, but registration was never completed here.
+      // If the check itself fails, carry on: each page reports its own errors.
+      const account = await axiosInstance
+        .get("/authusers", { params: { email: result.user.email } })
+        .catch((error) => error.response?.status === 403 ? Promise.reject(error) : { data: true });
+      if (!account.data) {
+        await Swal.fire({
+          title: "Please finish your registration",
+          text: "Use the same email and password, and confirm your email with the code we send you.",
+          icon: "info",
+        });
+        navigate("/registerpage", { state: location.state });
+        return;
+      }
+
+      Swal.fire({
+        title: "Login Successfully!",
+        icon: "success",
+        draggable: true,
+      });
+      navigate(from, { replace: true });
+    } catch (error) {
+      setLoginError(describeAuthError(error));
       setLoading(false);
     }
   };
@@ -87,9 +91,10 @@ const LoginPage = () => {
   // redirect (see AuthContext.SigninWithGoogle).
   const completeGoogleLogin = async (googleUser) => {
     try {
-      const { data: existingUser } = await axiosInstance.get(`/authusers?email=${googleUser.email}`);
+      const { data: existingUser } = await axiosInstance.get("/authusers", { params: { email: googleUser.email } });
 
       if (!existingUser) {
+        await LogOut(); // otherwise the site would look signed in without an account
         await Swal.fire({
           title: 'No account found!',
           text: 'Please sign up first before logging in with Google.',
@@ -163,7 +168,7 @@ const LoginPage = () => {
         icon: 'success',
       });
     } catch (error) {
-      Swal.fire({ title: error.message, icon: 'error' });
+      Swal.fire({ title: describeAuthError(error), icon: 'error' });
     } finally {
       setResetLoading(false);
     }
@@ -198,11 +203,13 @@ const LoginPage = () => {
             Welcome
           </h2>
 
-          {loginError && <p className="text-red-500 text-sm mb-4 text-center">{loginError}</p>}
+          {loginError && <p role="alert" className="text-red-500 text-sm mb-4 text-center">{loginError}</p>}
 
           <input
             type="email"
             placeholder="Email"
+            aria-label="Email"
+            autoComplete="email"
             className={`w-full p-3 mb-4 border rounded focus:outline-none focus:ring-2 focus:ring-gold
               ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
             {...register('email', {
@@ -219,6 +226,8 @@ const LoginPage = () => {
             <input
               type={showPassword ? 'text' : 'password'}
               placeholder="Password"
+              aria-label="Password"
+              autoComplete="current-password"
               className={`w-full p-3 border rounded focus:outline-none focus:ring-2 focus:ring-gold
                 ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
               {...register('password', { required: 'Password is required' })}
@@ -227,7 +236,6 @@ const LoginPage = () => {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500"
-              tabIndex={-1}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <FaEyeSlash /> : <FaEye />}
@@ -270,7 +278,7 @@ const LoginPage = () => {
 
           <p className="text-sm text-center mt-4">
             Don't have an account?{' '}
-            <Link to="/registerpage" className="text-maroon font-medium hover:underline">
+            <Link to="/registerpage" state={location.state} className="text-maroon font-medium hover:underline">
               Create your matrimonial profile
             </Link>
           </p>

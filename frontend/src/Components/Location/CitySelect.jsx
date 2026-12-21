@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useFormContext } from "react-hook-form";
-import { getCities } from "../../data/locationService";
+import { loadCities } from "../../data/locationService";
 import { fieldClass } from "../ProfileForm/fieldClass";
 
 // A searchable "type or pick" city field via a native <datalist> — it's
@@ -9,7 +9,13 @@ import { fieldClass } from "../ProfileForm/fieldClass";
 // requires for cities the dataset doesn't have).
 const CitySelect = ({ name, countryName, stateName, required = false }) => {
   const { register } = useFormContext();
-  const cities = useMemo(() => getCities(countryName, stateName), [countryName, stateName]);
+  // Only suggestions: while loading, or if loading fails, typing still works.
+  const { data: cities = [] } = useQuery({
+    queryKey: ["cities", countryName, stateName],
+    queryFn: () => loadCities(countryName, stateName),
+    enabled: !!stateName,
+    staleTime: Infinity,
+  });
   const listId = `${name}-cities`;
 
   return (

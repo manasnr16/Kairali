@@ -1,223 +1,113 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useMemo } from 'react';
+import { useSearchParams } from 'react-router';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import axiosInstance from '../../Axios Instance/axios';
 import BiodataCard from './BiodataCard';
+import BiodataFilters from './BiodataFilters';
 import Loader from '../../Components/Loader';
-import { KERALA_DISTRICTS, INDIA_STATES, GLOBAL_COUNTRIES } from '../../data/locationOptions';
+import { EMPTY_FILTERS, filtersFromParams, filtersToParams } from '../../Utils/biodataFilters';
 
+const ITEMS_PER_PAGE = 12;
 
-
+// The URL is the single source of truth for the criteria and the page number,
+// so the homepage search, the back button, refresh and shared links all work.
 const BiodatasPage = () => {
-  
+    const [searchParams, setSearchParams] = useSearchParams();
+    const filters = useMemo(() => filtersFromParams(searchParams), [searchParams]);
+    const criteria = filtersToParams(filters).toString();
+    const requestedPage = Math.max(parseInt(searchParams.get('page')) || 1, 1);
 
-    // Filters that user edits live
-    const [tempFilters, setTempFilters] = useState({
-        ageRange: [18, 60],
-        biodataType: '',
-        region: '',
-        state: '',
-        division: ''
-    });
-
-    // Filters that apply on clicking "Apply"
-    const [filters, setFilters] = useState({
-        ageRange: [18, 60],
-        biodataType: '',
-        division: ''
-    });
-
-    // Pagination state
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 12;
-
-    // Fetch all biodatas
-    const { data: allBiodata = [], isLoading } = useQuery({
-        queryKey: ['biodatas'],
+    const { data, isLoading, isError, isFetching, isPlaceholderData, refetch } = useQuery({
+        queryKey: ['biodatas', criteria, requestedPage],
         queryFn: async () => {
-            const res = await axiosInstance.get('/biodatas');
+            const params = { ...Object.fromEntries(new URLSearchParams(criteria)), page: requestedPage, limit: ITEMS_PER_PAGE };
+            const res = await axiosInstance.get('/biodatas', { params });
             return res.data;
         },
+        placeholderData: keepPreviousData,
     });
 
-    // console.log(allBiodata)
+    const { data: locations = [] } = useQuery({
+        queryKey: ['biodataLocations'],
+        queryFn: async () => (await axiosInstance.get('/biodatas/locations')).data,
+        staleTime: 5 * 60 * 1000,
+    });
 
-    // Filter biodata based on applied filters
-    const filteredBiodata = useMemo(() => {
-        return allBiodata.filter(item => {
-            const type = item.biodataType ? item.biodataType.toLowerCase() : '';
-            const division = item.presentDivision ? item.presentDivision.toLowerCase() : '';
+    const { biodatas = [], total = 0, page: currentPage = 1, totalPages = 1 } = data || {};
 
-            const matchesType = filters.biodataType ? type === filters.biodataType : true;
-            const matchesDivision = filters.division ? division === filters.division.toLowerCase() : true;
-            const matchesAge = item.age >= filters.ageRange[0] && item.age <= filters.ageRange[1];
+    const applyFilters = (next) => setSearchParams(filtersToParams(next));
+    const resetFilters = () => setSearchParams(filtersToParams(EMPTY_FILTERS));
 
-            return matchesAge && matchesType && matchesDivision;
-        });
-    }, [allBiodata, filters]);
-
-    // Pagination slicing
-    const paginatedBiodata = useMemo(() => {
-        const start = (currentPage - 1) * itemsPerPage;
-        return filteredBiodata.slice(start, start + itemsPerPage);
-    }, [filteredBiodata, currentPage]);
-
-    const totalPages = Math.ceil(filteredBiodata.length / itemsPerPage);
-
-    
-
-    const onApplyFilters = () => {
-        setFilters(tempFilters);
-        setCurrentPage(1);
+    const goToPage = (page) => {
+        const params = filtersToParams(filters);
+        if (page > 1) params.set('page', String(page));
+        setSearchParams(params);
+        window.scrollTo({ top: 0 });
     };
 
     return (
         <div className="max-w-screen-xl min-h-screen mx-auto py-42  px-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Filter Section */}
-                <div className="bg-white p-4 mt-2 rounded shadow">
-                    <h2 className="text-2xl uppercase mb-4 font-semibold text-center">Filter Profiles</h2>
-
-                    <label>Age Range: {tempFilters.ageRange[0]} - {tempFilters.ageRange[1]}</label>
-                    <input
-                        type="range"
-                        min="18"
-                        max="60"
-                        value={tempFilters.ageRange[0]}
-                        onChange={e => {
-                            const newStart = Math.min(+e.target.value, tempFilters.ageRange[1]);
-                            setTempFilters(f => ({ ...f, ageRange: [newStart, f.ageRange[1]] }));
-                        }}
-                        className="w-full mb-2"
-                    />
-                    <input
-                        type="range"
-                        min="18"
-                        max="60"
-                        value={tempFilters.ageRange[1]}
-                        onChange={e => {
-                            const newEnd = Math.max(+e.target.value, tempFilters.ageRange[0]);
-                            setTempFilters(f => ({ ...f, ageRange: [f.ageRange[0], newEnd] }));
-                        }}
-                        className="w-full mb-4"
-                    />
-
-                    <label>Profile Type</label>
-                    <select
-                        value={tempFilters.biodataType}
-                        onChange={e => setTempFilters(f => ({ ...f, biodataType: e.target.value }))}
-                        className="w-full mb-4 border rounded p-2"
-                    >
-                        <option value="">All</option>
-                        <option value="male">Groom</option>
-                        <option value="female">Bride</option>
-                    </select>
-
-                    <label>Location</label>
-                    <select
-                        value={tempFilters.region}
-                        onChange={e => setTempFilters(f => ({ ...f, region: e.target.value, state: '', division: '' }))}
-                        className="w-full mb-2 border rounded p-2"
-                    >
-                        <option value="">All Locations</option>
-                        <option value="kerala">Kerala</option>
-                        <option value="india">India</option>
-                        <option value="global">Global</option>
-                    </select>
-
-                    {tempFilters.region === 'kerala' && (
-                        <select
-                            value={tempFilters.division}
-                            onChange={e => setTempFilters(f => ({ ...f, division: e.target.value }))}
-                            className="w-full mb-4 border rounded p-2"
-                        >
-                            <option value="">All Districts</option>
-                            {KERALA_DISTRICTS.map(district => (
-                                <option key={district} value={district}>{district}</option>
-                            ))}
-                        </select>
-                    )}
-
-                    {tempFilters.region === 'india' && (
-                        <>
-                            <select
-                                value={tempFilters.state}
-                                onChange={e => setTempFilters(f => ({ ...f, state: e.target.value, division: '' }))}
-                                className="w-full mb-2 border rounded p-2"
-                            >
-                                <option value="">All States</option>
-                                {Object.keys(INDIA_STATES).map(state => (
-                                    <option key={state} value={state}>{state}</option>
-                                ))}
-                            </select>
-
-                            {tempFilters.state && (
-                                <select
-                                    value={tempFilters.division}
-                                    onChange={e => setTempFilters(f => ({ ...f, division: e.target.value }))}
-                                    className="w-full mb-4 border rounded p-2"
-                                >
-                                    <option value="">All Cities</option>
-                                    {INDIA_STATES[tempFilters.state].map(city => (
-                                        <option key={city} value={city}>{city}</option>
-                                    ))}
-                                </select>
-                            )}
-                        </>
-                    )}
-
-                    {tempFilters.region === 'global' && (
-                        <select
-                            value={tempFilters.division}
-                            onChange={e => setTempFilters(f => ({ ...f, division: e.target.value }))}
-                            className="w-full mb-4 border rounded p-2"
-                        >
-                            <option value="">All Countries</option>
-                            {GLOBAL_COUNTRIES.map(country => (
-                                <option key={country} value={country}>{country}</option>
-                            ))}
-                        </select>
-                    )}
-
-                    <button
-                        onClick={onApplyFilters}
-                        className="w-full bg-maroon text-white py-2 rounded hover:bg-maroon-dark"
-                    >
-                        Apply Filters
-                    </button>
-                </div>
+                {/* Re-keyed so the form shows the criteria of the current URL */}
+                <BiodataFilters
+                    key={criteria}
+                    initialFilters={filters}
+                    locations={locations}
+                    onApply={applyFilters}
+                    onReset={resetFilters}
+                />
 
                 {/* Biodata Listing */}
                 <div className="md:col-span-2 space-y-4">
                     <h1 className=' border-b-2 pb-4 border-gold uppercase text-xl font-semibold'>find your malayalee match
-                         <span className='text-maroon text-2xl subtitle-font'> {allBiodata.length}</span></h1>
+                        {data && <span className='text-maroon text-2xl subtitle-font'> {total}</span>}</h1>
                     {isLoading ? (
                         <Loader></Loader>
+                    ) : isError ? (
+                        <div role="alert" className="text-center text-red-500 text-xl">
+                            We could not load the profiles.
+                            <p className="text-gray-500 text-sm mt-2">Please check your connection and try again.</p>
+                            <button
+                                type="button"
+                                onClick={() => refetch()}
+                                disabled={isFetching}
+                                className="mt-4 bg-maroon text-white text-base px-5 py-2 rounded hover:bg-maroon-dark disabled:opacity-60"
+                            >
+                                {isFetching ? 'Retrying…' : 'Try Again'}
+                            </button>
+                        </div>
+                    ) : biodatas.length === 0 ? (
+                        <div className="text-center text-red-500 text-xl">
+                            No matrimonial profiles found.
+                            <p className="text-gray-500 text-sm mt-2">
+                                Try adjusting your search preferences to discover more matches.
+                            </p>
+                            {criteria && (
+                                <button
+                                    type="button"
+                                    onClick={resetFilters}
+                                    className="mt-4 bg-maroon text-white text-base px-5 py-2 rounded hover:bg-maroon-dark"
+                                >
+                                    Show All Profiles
+                                </button>
+                            )}
+                        </div>
                     ) : (
-                        paginatedBiodata.length === 0 ? (
-                            <div className="text-center text-red-500 text-xl">
-                                No matrimonial profiles found.
-                                <p className="text-gray-400 text-sm mt-2">
-                                    Try adjusting your search preferences to discover more matches.
-                                </p>
-                            </div>
-                        ) : (
-                            <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-4'>
-                                {
-                                    paginatedBiodata.map(bio => (
-                                        <BiodataCard key={bio._id} data={bio}  />
-                                    ))
-                                }
-
-                                
-                            </div>
-                        )
+                        <div
+                            aria-busy={isPlaceholderData}
+                            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 transition-opacity ${isPlaceholderData ? 'opacity-50' : ''}`}
+                        >
+                            {biodatas.map(bio => (
+                                <BiodataCard key={bio._id} data={bio} />
+                            ))}
+                        </div>
                     )}
 
                     {/* Pagination Controls */}
-                    {totalPages > 1 && (
-                        <div className="flex justify-center gap-3 mt-20">
+                    {!isError && totalPages > 1 && (
+                        <nav aria-label="Pagination" className="flex flex-wrap justify-center gap-3 mt-20">
                             <button
-                                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                                onClick={() => goToPage(currentPage - 1)}
                                 disabled={currentPage === 1}
                                 className={`px-3 py-1 rounded border ${currentPage === 1 ? 'cursor-not-allowed opacity-50' : 'hover:bg-gray-200'}`}
                             >
@@ -226,20 +116,21 @@ const BiodatasPage = () => {
                             {[...Array(totalPages).keys()].map(num => (
                                 <button
                                     key={num}
-                                    onClick={() => setCurrentPage(num + 1)}
+                                    onClick={() => goToPage(num + 1)}
+                                    aria-current={currentPage === num + 1 ? 'page' : undefined}
                                     className={`px-3 py-1 rounded border ${currentPage === num + 1 ? 'bg-maroon text-white' : 'hover:bg-gray-200'}`}
                                 >
                                     {num + 1}
                                 </button>
                             ))}
                             <button
-                                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                                onClick={() => goToPage(currentPage + 1)}
                                 disabled={currentPage === totalPages}
                                 className={`px-3 py-1 rounded border ${currentPage === totalPages ? 'cursor-not-allowed opacity-50' : 'hover:bg-gray-200'}`}
                             >
                                 Next
                             </button>
-                        </div>
+                        </nav>
                     )}
                 </div>
             </div>

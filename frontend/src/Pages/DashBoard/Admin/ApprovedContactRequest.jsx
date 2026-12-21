@@ -1,25 +1,17 @@
-import React, { useContext } from "react";
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import { toast } from "react-toastify";
 import axiosInstance from "../../../Axios Instance/axios";
-import { AuthContext } from "../../../Contex/AuthProvider";
 
 const ApprovedContactRequest = () => {
-  const { biodata } = useContext(AuthContext);
-
-  // console.log(biodata.bioId)
-
   const { data: requests = [], isLoading, refetch } = useQuery({
-    queryKey: ['allContactRequests', biodata?.bioId],
-    enabled: !!biodata?.bioId,
+    queryKey: ['contactRequests'],
     queryFn: async () => {
       const res = await axiosInstance.get(`/all-contact-request`);
       return res.data;
     },
   });
-
-  // console.log(requests)
 
   const handleApprove = async (id) => {
     const confirm = await Swal.fire({
@@ -43,7 +35,7 @@ const ApprovedContactRequest = () => {
         } else {
           toast.error("Approval failed!");
         }
-      } catch (err) {
+      } catch {
         toast.error("Something went wrong.");
       }
     }

@@ -1,13 +1,20 @@
 import express from "express";
 import bcrypt from "bcryptjs";
-import { Country, State } from "country-state-city";
 import Admin from "../models/Admin.js";
 import Biodata from "../models/Biodata.js";
 import User from "../models/User.js";
 import PremiumMember from "../models/PremiumMember.js";
 import ContactRequest from "../models/ContactRequest.js";
-import SuccessStory from "../models/SuccessStory.js";
+import SuccessStory, { PUBLIC_STORIES } from "../models/SuccessStory.js";
+import ContactEnquiry from "../models/ContactEnquiry.js";
 import { signAdminToken, requireAdminAuth } from "../utils/adminAuth.js";
+import { buildProfileData, createBiodata } from "../utils/profileData.js";
+import { escapeRegex } from "../utils/biodataSearch.js";
+import { rateLimit } from "../utils/rateLimit.js";
+import ImageUpload from "../models/ImageUpload.js";
+import {
+  findUnusedImages, isGoneFromHost, isImageInUse, mayUseImages, noteRemovedLegacyImages, profileImages,
+} from "../utils/imageStore.js";
 
 const router = express.Router();
 
@@ -18,9 +25,10 @@ const router = express.Router();
 // POST /admin/auth/login -> { token, admin }
 // Deliberately does not distinguish "unknown username" from "wrong password"
 // in its response, to avoid leaking which usernames exist.
-router.post("/admin/auth/login", async (req, res) => {
+const loginLimit = rateLimit({ name: "admin-login", max: 20, windowMs: 15 * 60 * 1000 });
+router.post("/admin/auth/login", loginLimit, async (req, res) => {
   const { username, password } = req.body || {};
-  if (!username || !password) {
+  if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
     return res.status(400).json({ message: "Username and password are required" });
   }
 
@@ -44,7 +52,6 @@ router.post("/admin/auth/login", async (req, res) => {
 // GET /admin/auth/me -> confirms the current token is still valid and returns the admin's identity
 router.get("/admin/auth/me", requireAdminAuth, async (req, res) => {
   const admin = await Admin.findById(req.admin.sub).select("-passwordHash");
-  if (!admin) return res.status(401).json({ message: "Admin no longer exists" });
   res.json({ admin });
 });
 
@@ -77,11 +84,12 @@ router.get("/admin/profiles", async (req, res) => {
 
   if (q) {
     const isNumeric = /^\d+$/.test(q);
+    const pattern = escapeRegex(q); // "+91..." is a search term, not a regex
     clauses.push({
       $or: [
-        { name: { $regex: q, $options: "i" } },
-        { email: { $regex: q, $options: "i" } },
-        { mobile: { $regex: q, $options: "i" } },
+        { name: { $regex: pattern, $options: "i" } },
+        { email: { $regex: pattern, $options: "i" } },
+        { mobile: { $regex: pattern, $options: "i" } },
         ...(isNumeric ? [{ bioId: Number(q) }] : []),
       ],
     });
@@ -89,8 +97,8 @@ router.get("/admin/profiles", async (req, res) => {
   if (division) {
     clauses.push({
       $or: [
-        { permanentDivision: { $regex: division, $options: "i" } },
-        { presentDivision: { $regex: division, $options: "i" } },
+        { permanentDivision: { $regex: escapeRegex(division), $options: "i" } },
+        { presentDivision: { $regex: escapeRegex(division), $options: "i" } },
       ],
     });
   }
@@ -98,7 +106,7 @@ router.get("/admin/profiles", async (req, res) => {
   const query = clauses.length ? { $and: clauses } : {};
   if (status) query.status = status;
   if (biodataType) query.biodataType = biodataType;
-  if (occupation) query.occupation = { $regex: occupation, $options: "i" };
+  if (occupation) query.occupation = { $regex: escapeRegex(occupation), $options: "i" };
   if (minAge || maxAge) {
     query.age = {};
     if (minAge) query.age.$gte = Number(minAge);
@@ -154,178 +162,15 @@ router.get("/admin/profiles/:id", async (req, res) => {
   res.json({ ...biodata, isPremium: !!premium, planType: premium?.planType || null });
 });
 
+const UNKNOWN_PHOTO = "A photo was not uploaded through this site. Please remove it and upload it again.";
+
 // POST /admin/profiles -> admin creates a profile on behalf of a member. It is
 // stored in the same collection and shape as user-submitted biodata, so it
 // shows up on the public site (GET /biodatas, /biodatabyid) exactly the same,
 // UNLESS it is saved as a draft (status:"draft" is excluded from every public
 // route in backend/routes/biodatas.js).
-//
-// Explicit allowlist of everything an admin can set, so an unexpected body
-// field (e.g. `status`, `bioId`, `createdByAdmin`) can never be mass-assigned.
-const PROFILE_TEXT_FIELDS = [
-  "biodataType", "name", "mobile", "dob", "height", "weight", "occupation", "race",
-  "fatherName", "motherName", "email",
-  "maritalStatus", "motherTongue", "religion", "community",
-  "qualification", "specialization", "occupationCategory", "employer", "industry",
-  "employmentCountry", "incomeCurrency",
-  "nativeCountry", "nativeState", "nativeDistrict", "nativeCity",
-  "currentCountry", "currentState", "currentDistrict", "currentCity",
-  "residenceClassification",
-  "preferredEducation", "preferredOccupation", "preferredMaritalStatus",
-];
-const PROFILE_NUMERIC_FIELDS = ["weight", "annualIncome", "preferredAgeMin", "preferredAgeMax"];
-const PROFILE_ARRAY_FIELDS = ["preferredCountries"];
-
-// Required to PUBLISH (i.e. go live as status:"active"). Complexion/weight/
-// education/employment/district/city/residence-classification stay optional
-// per the client's requirements. Saving as a draft only needs minimal contact
-// details — see DRAFT_REQUIRED below.
-const PUBLISH_REQUIRED = [
-  "biodataType", "name", "mobile", "dob", "height", "occupation",
-  "fatherName", "motherName", "email", "nativeCountry", "currentCountry",
-];
-const DRAFT_REQUIRED = ["biodataType", "name", "mobile", "email"];
-
-// Keep in sync with IMAGE_RULES in frontend/src/data/biodataOptions.js.
-const PROFILE_IMAGE_MIN = 1;
-const PROFILE_IMAGE_MAX = 5;
-
-const MIN_AGE = 18;
-const MAX_PREFERRED_AGE = 99;
-
-function computeAge(dob) {
-  const birth = new Date(dob);
-  if (Number.isNaN(birth.getTime()) || birth > new Date()) return null;
-  const now = new Date();
-  let age = now.getFullYear() - birth.getFullYear();
-  const beforeBirthday =
-    now.getMonth() < birth.getMonth() ||
-    (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate());
-  if (beforeBirthday) age -= 1;
-  return age;
-}
-
-// permanentDivision/presentDivision are kept so existing search/filter code
-// in GET /admin/profiles (and anything on the public site reading them) keeps
-// working without changes, derived from the new native/current location groups.
-function deriveDivision({ country, state, district, city }) {
-  if (country === "India" && state === "Kerala" && district) return district;
-  return [city, state, country].filter(Boolean).join(", ");
-}
-
-// A state is only checked against the bundled dataset when one was actually
-// selected — district/city stay free text so a location missing from the
-// dataset can always be entered manually, per the brief.
-function stateBelongsToCountry(countryName, stateName) {
-  if (!countryName || !stateName) return true;
-  const country = Country.getAllCountries().find(
-    (c) => c.name.toLowerCase() === String(countryName).toLowerCase()
-  );
-  if (!country) return false;
-  return State.getStatesOfCountry(country.isoCode).some(
-    (s) => s.name.toLowerCase() === String(stateName).toLowerCase()
-  );
-}
-
-// Shared by create (POST) and edit (PATCH). Returns { data, errors, images }.
-// `requireFull` toggles PUBLISH_REQUIRED vs DRAFT_REQUIRED and the image count.
-function buildProfileData(body, requireFull) {
-  const errors = [];
-  const data = {};
-
-  const requiredFields = requireFull ? PUBLISH_REQUIRED : DRAFT_REQUIRED;
-  const missing = requiredFields.filter(
-    (field) => body[field] === undefined || body[field] === null || String(body[field]).trim() === ""
-  );
-  if (missing.length) errors.push(`Missing required fields: ${missing.join(", ")}`);
-
-  PROFILE_TEXT_FIELDS.forEach((field) => {
-    if (body[field] !== undefined) {
-      data[field] = typeof body[field] === "string" ? body[field].trim() : body[field];
-    }
-  });
-  PROFILE_NUMERIC_FIELDS.forEach((field) => {
-    if (body[field] !== undefined && body[field] !== null && String(body[field]).trim() !== "") {
-      data[field] = Number(body[field]);
-      if (!Number.isFinite(data[field])) errors.push(`${field} must be a number`);
-    }
-  });
-  PROFILE_ARRAY_FIELDS.forEach((field) => {
-    if (Array.isArray(body[field])) data[field] = body[field].map((v) => String(v).trim()).filter(Boolean);
-  });
-
-  if (data.biodataType && !["Male", "Female"].includes(data.biodataType)) {
-    errors.push("biodataType must be Male or Female");
-  }
-
-  // Age is always derived server-side from dob — never trust a client-sent age.
-  if (data.dob) {
-    const age = computeAge(data.dob);
-    if (age === null) errors.push("dob must be a real date that is not in the future");
-    else if (requireFull && age < MIN_AGE) errors.push(`age must be ${MIN_AGE} or above`);
-    else data.age = age;
-  }
-
-  if (data.email) {
-    if (!/^\S+@\S+\.\S+$/.test(data.email)) errors.push("A valid contact email is required");
-    else data.email = data.email.toLowerCase();
-  }
-
-  if (data.preferredAgeMin !== undefined || data.preferredAgeMax !== undefined) {
-    const { preferredAgeMin: min, preferredAgeMax: max } = data;
-    if (min === undefined || max === undefined) {
-      errors.push("preferredAgeMin and preferredAgeMax must be set together");
-    } else if (min < MIN_AGE || max > MAX_PREFERRED_AGE || min > max) {
-      errors.push(`preferredAgeMin/preferredAgeMax must be between ${MIN_AGE} and ${MAX_PREFERRED_AGE}, with min <= max`);
-    }
-  } else if (requireFull) {
-    errors.push("preferredAgeMin and preferredAgeMax are required");
-  }
-
-  if (data.annualIncome !== undefined && !data.incomeCurrency) {
-    errors.push("incomeCurrency is required when annualIncome is set");
-  }
-
-  if (data.nativeCountry && !stateBelongsToCountry(data.nativeCountry, data.nativeState)) {
-    errors.push("nativeState does not belong to nativeCountry");
-  }
-  if (data.currentCountry && !stateBelongsToCountry(data.currentCountry, data.currentState)) {
-    errors.push("currentState does not belong to currentCountry");
-  }
-
-  if (data.nativeCountry) {
-    data.permanentDivision = deriveDivision({
-      country: data.nativeCountry, state: data.nativeState, district: data.nativeDistrict, city: data.nativeCity,
-    });
-  }
-  if (data.currentCountry) {
-    data.presentDivision = deriveDivision({
-      country: data.currentCountry, state: data.currentState, district: data.currentDistrict, city: data.currentCity,
-    });
-  }
-  // expectedPartnerAge is kept only for back-compat with any existing reader of that field.
-  if (data.preferredAgeMin !== undefined) data.expectedPartnerAge = data.preferredAgeMin;
-
-  const images = Array.isArray(body.images) ? body.images.map((u) => String(u).trim()) : undefined;
-  if (images) {
-    const min = requireFull ? PROFILE_IMAGE_MIN : 0;
-    if (images.length < min || images.length > PROFILE_IMAGE_MAX) {
-      errors.push(
-        requireFull
-          ? `Between ${PROFILE_IMAGE_MIN} and ${PROFILE_IMAGE_MAX} images are required (at least one photo)`
-          : `At most ${PROFILE_IMAGE_MAX} images are allowed`
-      );
-    } else if (images.some((u) => !/^https:\/\/\S+$/.test(u))) {
-      errors.push("Images must be https URLs");
-    } else {
-      data.images = images;
-      data.profileImage = images[0] || "";
-    }
-  }
-
-  return { data, errors };
-}
-
+// The field allowlist and validation live in utils/profileData.js, shared with
+// the member routes.
 router.post("/admin/profiles", async (req, res) => {
   const body = req.body || {};
   const action = body.action === "draft" ? "draft" : "publish";
@@ -344,23 +189,14 @@ router.post("/admin/profiles", async (req, res) => {
     });
   }
 
+  if (!(await mayUseImages(data.images || [], { ownerType: "admin" }))) {
+    return res.status(400).json({ message: UNKNOWN_PHOTO });
+  }
+
   data.status = action === "draft" ? "draft" : "active";
 
-  // bioId is the public profile number; take max+1 (not count+1, which
-  // collides after any deletion) and retry if two creates race.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const last = await Biodata.findOne().sort({ bioId: -1 }).select("bioId").lean();
-    try {
-      const biodata = await Biodata.create({
-        ...data,
-        bioId: (last?.bioId || 0) + 1,
-        createdByAdmin: req.admin.sub,
-      });
-      return res.status(201).json({ success: true, data: biodata });
-    } catch (err) {
-      if (err.code !== 11000 || attempt === 2) throw err;
-    }
-  }
+  const biodata = await createBiodata({ ...data, createdByAdmin: req.admin.sub });
+  res.status(201).json({ success: true, data: biodata });
 });
 
 // PATCH /admin/profiles/:id -> edit an existing profile (resume a draft, fix
@@ -389,10 +225,18 @@ router.patch("/admin/profiles/:id", async (req, res) => {
     });
   }
 
+  const current = profileImages(existing);
+  if (data.images && !(await mayUseImages(data.images, { ownerType: "admin", current }))) {
+    return res.status(400).json({ message: UNKNOWN_PHOTO });
+  }
+
   data.status = action === "draft" ? "draft" : "active";
 
   Object.assign(existing, data);
   await existing.save();
+  if (data.images) {
+    await noteRemovedLegacyImages(current, data.images, { ownerType: "admin", owner: req.admin.sub });
+  }
   res.json({ success: true, data: existing });
 });
 
@@ -410,11 +254,83 @@ router.patch("/admin/profiles/:id/status", async (req, res) => {
   const biodata = await Biodata.findByIdAndUpdate(
     req.params.id,
     { $set: { status, statusReason: reason, statusUpdatedAt: new Date() } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!biodata) return res.status(404).json({ message: "Profile not found" });
   res.json(biodata);
+});
+
+// ---------------------------------------------------------------------------
+// "Get in Touch" enquiries
+// ---------------------------------------------------------------------------
+
+// GET /admin/enquiries?status=&page= -> newest first
+router.get("/admin/enquiries", async (req, res) => {
+  const query = ["new", "handled"].includes(req.query.status) ? { status: req.query.status } : {};
+  const limit = 20;
+  const total = await ContactEnquiry.countDocuments(query);
+  const totalPages = Math.max(Math.ceil(total / limit), 1);
+  const page = Math.min(Math.max(parseInt(req.query.page) || 1, 1), totalPages);
+
+  const enquiries = await ContactEnquiry.find(query)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean();
+  res.json({ enquiries, total, page, totalPages });
+});
+
+// PATCH /admin/enquiries/:id/status { status: "new" | "handled" }
+router.patch("/admin/enquiries/:id/status", async (req, res) => {
+  const { status } = req.body || {};
+  if (!["new", "handled"].includes(status)) {
+    return res.status(400).json({ message: "status must be new or handled" });
+  }
+  const enquiry = await ContactEnquiry.findByIdAndUpdate(req.params.id, { $set: { status } }, { returnDocument: "after" });
+  if (!enquiry) return res.status(404).json({ message: "Enquiry not found" });
+  res.json(enquiry);
+});
+
+// ---------------------------------------------------------------------------
+// Stored photos that nothing uses any more
+// ---------------------------------------------------------------------------
+// imgbb has no documented delete call, only a private delete link per photo, so
+// a person opens the link and the server then checks the photo is really gone.
+
+// GET /admin/unused-images -> oldest first, with their delete links
+router.get("/admin/unused-images", async (req, res) => {
+  const unused = await findUnusedImages();
+  res.set("Cache-Control", "no-store");
+  res.json({
+    total: unused.length,
+    images: unused.slice(0, 50).map(({ _id, url, deleteUrl, legacy, owner, ownerType, createdAt }) => ({
+      _id, url, deleteUrl: deleteUrl || "", legacy, owner: ownerType === "member" ? owner : "Staff", createdAt,
+    })),
+  });
+});
+
+// PATCH /admin/unused-images/:id/deleted -> records a deletion after verifying it
+router.patch("/admin/unused-images/:id/deleted", async (req, res) => {
+  const image = await ImageUpload.findOne({ _id: req.params.id, deletedAt: null });
+  if (!image) return res.status(404).json({ message: "Photo not found" });
+  if (await isImageInUse(image.url)) {
+    return res.status(409).json({ message: "This photo is in use again and must not be deleted" });
+  }
+
+  let gone;
+  try {
+    gone = await isGoneFromHost(image.url);
+  } catch {
+    return res.status(502).json({ message: "The image host could not be reached. Please try again." });
+  }
+  if (gone === false) {
+    return res.status(409).json({ message: "The photo is still online. Delete it with the link first; it can take a few minutes to disappear." });
+  }
+  // gone === null: hosted elsewhere, so the staff member's word is all there is.
+  image.deletedAt = new Date();
+  await image.save();
+  res.json({ success: true, verified: gone === true });
 });
 
 // ---------------------------------------------------------------------------
@@ -448,7 +364,7 @@ router.get("/admin/stats", async (req, res) => {
     User.countDocuments(),
     PremiumMember.find().lean(),
     ContactRequest.countDocuments(),
-    SuccessStory.countDocuments(),
+    SuccessStory.countDocuments(PUBLIC_STORIES),
     Biodata.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
     Biodata.aggregate([
       {

@@ -1,6 +1,6 @@
 import React, { useState, useContext, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { FcGoogle } from 'react-icons/fc';
 import { FaEye, FaEyeSlash, FaArrowLeft } from 'react-icons/fa';
 import { GoogleAuthProvider, getRedirectResult } from 'firebase/auth';
@@ -9,6 +9,7 @@ import Swal from 'sweetalert2';
 import axiosInstance from '../Axios Instance/axios';
 import OtpInput from '../Components/OtpInput';
 import auth from '../Firebase/firebase.config';
+import { describeAuthError } from '../Utils/authErrors';
 
 const provider = new GoogleAuthProvider();
 const RESEND_SECONDS = 30;
@@ -34,9 +35,14 @@ const describeGoogleError = (error) => {
 
 const RegisterPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Back to the page that asked for a login, e.g. a shared profile link.
+  const { pathname = '/', search = '' } = location.state?.from || {};
+  const from = pathname + search;
 
-  const { CreateUser, SigninWithGoogle, setUser, UpdateUserProfile } =
-    useContext(AuthContext);
+  const {
+    CreateUser, LoginUser, SigninWithGoogle, setUser, UpdateUserProfile, refetchAuthUser, refetchBiodata,
+  } = useContext(AuthContext);
 
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -55,6 +61,7 @@ const RegisterPage = () => {
     register,
     handleSubmit,
     formState: { errors },
+    getValues,
     reset,
   } = useForm();
 
@@ -95,8 +102,9 @@ const RegisterPage = () => {
   };
 
   // Step 1: validate the form, then send an OTP to the given email.
-  const onSubmitDetails = async (data) => {
+  const onSubmitDetails = async ({ name, email, password }) => {
     setSubmitError('');
+    const data = { name: name.trim(), email: email.trim().toLowerCase(), password };
     const sent = await sendOtp(data.email);
     if (sent) {
       setFormData(data);
@@ -104,6 +112,10 @@ const RegisterPage = () => {
       setStep('otp');
     }
   };
+
+  // Firebase already signs the new member in before our own record exists, so
+  // whatever was loaded in between has to be refreshed.
+  const refreshAccount = () => Promise.all([refetchAuthUser(), refetchBiodata()]);
 
   // Step 2: verify the OTP, then actually create the Firebase + DB account.
   const onVerifyOtp = async () => {
@@ -130,11 +142,19 @@ const RegisterPage = () => {
     const { name, email, password } = formData;
 
     try {
-      await CreateUser(email, password);
+      try {
+        await CreateUser(email, password);
+      } catch (error) {
+        if (error.code !== 'auth/email-already-in-use') throw error;
+        // An earlier attempt got as far as Firebase but not our own database
+        // (which is why the code could be sent). Same password: carry on.
+        await LoginUser(email, password).catch(() => {
+          throw error;
+        });
+      }
       await UpdateUserProfile({ displayName: name });
-
-      const userInfo = { name, email, role: 'user' };
-      await axiosInstance.post('/users', userInfo);
+      await axiosInstance.post('/users', { name });
+      await refreshAccount();
 
       Swal.fire({
         title: 'Signup Successfully!',
@@ -142,12 +162,11 @@ const RegisterPage = () => {
         draggable: true,
       });
 
-      navigate('/');
+      navigate(from, { replace: true });
       reset();
     } catch (error) {
-      setSubmitError(error.message || 'Something went wrong');
+      setSubmitError(describeAuthError(error));
       setStep('form');
-      Swal.fire({ title: error.message || 'Something went wrong', icon: 'error' });
     } finally {
       setLoading(false);
       setVerifyingOtp(false);
@@ -167,21 +186,15 @@ const RegisterPage = () => {
   const completeGoogleSignup = async (googleUser) => {
     setUser(googleUser);
 
-    const userInfo = {
-      name: googleUser.displayName,
-      email: googleUser.email,
-      role: 'user',
-      authProvider: 'google',
-    };
-
     try {
-      await axiosInstance.post('/users', userInfo);
+      await axiosInstance.post('/users', { name: googleUser.displayName });
+      await refreshAccount();
       Swal.fire({
         title: 'Signup Successfully!',
         icon: 'success',
         draggable: true,
       });
-      navigate('/');
+      navigate(from, { replace: true });
     } catch (error) {
       Swal.fire({
         title: 'Could not finish signup',
@@ -246,17 +259,20 @@ const RegisterPage = () => {
               </p>
 
               {submitError && (
-                <p className="text-red-500 text-sm mb-4 text-center">{submitError}</p>
+                <p role="alert" className="text-red-500 text-sm mb-4 text-center">{submitError}</p>
               )}
 
               <form onSubmit={handleSubmit(onSubmitDetails)} noValidate>
                 <input
                   type="text"
                   placeholder="Full Name"
+                  aria-label="Full Name"
+                  autoComplete="name"
+                  maxLength={100}
                   className={`w-full p-3 mb-4 border rounded focus:outline-none focus:ring-2 focus:ring-gold ${
                     errors.name ? 'border-red-500' : 'border-gray-300'
                   }`}
-                  {...register('name', { required: 'Full Name is required' })}
+                  {...register('name', { validate: (v) => !!v.trim() || 'Full Name is required' })}
                 />
                 {errors.name && (
                   <p className="text-red-500 text-xs mb-2 -mt-2">{errors.name.message}</p>
@@ -265,6 +281,8 @@ const RegisterPage = () => {
                 <input
                   type="email"
                   placeholder="Email"
+                  aria-label="Email"
+                  autoComplete="email"
                   className={`w-full p-3 mb-4 border rounded focus:outline-none focus:ring-2 focus:ring-gold ${
                     errors.email ? 'border-red-500' : 'border-gray-300'
                   }`}
@@ -284,6 +302,8 @@ const RegisterPage = () => {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Password"
+                    aria-label="Password"
+                    autoComplete="new-password"
                     className={`w-full p-3 border rounded focus:outline-none focus:ring-2 focus:ring-gold ${
                       errors.password ? 'border-red-500' : 'border-gray-300'
                     }`}
@@ -299,7 +319,6 @@ const RegisterPage = () => {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500"
-                    tabIndex={-1}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <FaEyeSlash /> : <FaEye />}
@@ -307,6 +326,23 @@ const RegisterPage = () => {
                 </div>
                 {errors.password && (
                   <p className="text-red-500 text-xs mb-2">{errors.password.message}</p>
+                )}
+
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Confirm Password"
+                  aria-label="Confirm Password"
+                  autoComplete="new-password"
+                  className={`w-full p-3 mt-3 mb-1 border rounded focus:outline-none focus:ring-2 focus:ring-gold ${
+                    errors.confirmPassword ? 'border-red-500' : 'border-gray-300'
+                  }`}
+                  {...register('confirmPassword', {
+                    required: 'Please confirm your password',
+                    validate: (v) => v === getValues('password') || 'Passwords do not match',
+                  })}
+                />
+                {errors.confirmPassword && (
+                  <p className="text-red-500 text-xs mb-2">{errors.confirmPassword.message}</p>
                 )}
 
                 <button
@@ -334,7 +370,7 @@ const RegisterPage = () => {
 
               <p className="text-sm text-center mt-4">
                 Already have an account?{' '}
-                <Link to="/loginpage" className="text-maroon font-medium hover:underline">
+                <Link to="/loginpage" state={location.state} className="text-maroon font-medium hover:underline">
                   Login here
                 </Link>
               </p>

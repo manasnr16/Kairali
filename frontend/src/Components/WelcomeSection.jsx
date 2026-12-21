@@ -2,6 +2,7 @@ import React from "react";
 import { FaPhoneAlt } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
 import { Link } from "react-router";
+import { mailLink, siteConfig, telLink } from "../data/siteConfig";
 
 
 const WelcomeSection = () => {
@@ -43,17 +44,17 @@ const WelcomeSection = () => {
 
           {/* Contact Info */}
           <div className="flex gap-10 flex-col md:flex-row justify-start mt-6">
-            <a href="tel:+916362946419" className="flex items-center gap-2 hover:text-maroon transition-colors">
+            <a href={telLink()} className="flex items-center gap-2 hover:text-maroon transition-colors">
               <div className="bg-ink text-white p-2 rounded-full">
                 <FaPhoneAlt />
               </div>
-              <span>+91 63629 46419</span>
+              <span>{siteConfig.phone}</span>
             </a>
-            <a href="mailto:help@kairalimatchmakers.com" className="flex items-center gap-2 hover:text-maroon transition-colors">
+            <a href={mailLink()} className="flex items-center gap-2 hover:text-maroon transition-colors">
               <div className="bg-ink text-white p-2 rounded-full">
                 <MdEmail />
               </div>
-              <span>help@kairalimatchmakers.com</span>
+              <span>{siteConfig.email}</span>
             </a>
           </div>
         </div>

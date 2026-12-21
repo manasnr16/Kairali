@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { FaBars, FaTimes, FaUserCircle, FaHeart, FaPaperPlane, FaUserEdit, FaChartPie, FaSignOutAlt, FaChevronDown } from "react-icons/fa";
+import { FaBars, FaTimes, FaUserCircle, FaHeart, FaRing, FaPaperPlane, FaUserEdit, FaChartPie, FaSignOutAlt, FaChevronDown } from "react-icons/fa";
 import { Link, NavLink, useNavigate } from "react-router";
 import { AuthContext } from "../Contex/AuthProvider";
 import Avatar from "./Avatar";
@@ -40,8 +40,8 @@ const Navbar = () => {
         Swal.fire({ title: "Logged out successfully", icon: "success" });
         navigate("/");
       })
-      .catch((error) => {
-        Swal.fire({ title: error.message, icon: "error" });
+      .catch(() => {
+        Swal.fire({ title: "Could not log out. Please try again.", icon: "error" });
       });
   };
 
@@ -50,6 +50,7 @@ const Navbar = () => {
     { to: "/userDashboard/editbio", label: "Edit My Biodata", icon: <FaUserEdit /> },
     { to: "/userDashboard/myContactRequest", label: "Contact Requests", icon: <FaPaperPlane /> },
     { to: "/userDashboard/favourites", label: "Shortlisted Profiles", icon: <FaHeart /> },
+    { to: "/userDashboard/gotMarried", label: "Got Married", icon: <FaRing /> },
   ];
 
   const adminMenuItems = [
@@ -63,7 +64,7 @@ const Navbar = () => {
     <>
       <NavLink to="/" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Home</NavLink>
       <NavLink to="/biodataspage" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Find Matches</NavLink>
-      <NavLink to="/#featured-profiles" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Featured Profiles</NavLink>
+      <Link to="/#featured-profiles" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Featured Profiles</Link>
       <NavLink to="/blog" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Success Stories</NavLink>
       <NavLink to="/about" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">About Us</NavLink>
       <NavLink to="/contact" onClick={handleLinkClick} className="block py-2 hover:text-maroon focus-visible:outline-2 focus-visible:outline-gold focus-visible:rounded-sm">Contact</NavLink>
@@ -76,12 +77,12 @@ const Navbar = () => {
       <nav className="bg-[#FBF6EC] shadow-md fixed  w-full z-50 ">
         <div className="max-w-screen-xl mx-auto px-4 py-3 flex justify-between items-center poppins  ">
           {/* Logo */}
-          <a href="/" className="flex items-center space-x-2">
-            <img src="/logo.png" className="w-44" alt="Logo" />
-          </a>
+          <Link to="/" className="flex items-center shrink-0">
+            <img src="/logo.png" className="w-44 lg:w-36 xl:w-44" alt="Kairali Match Makers home" />
+          </Link>
 
           {/* Desktop Nav */}
-          <div className="hidden md:flex space-x-6 md:text-sm lg:text-base items-center text-ink subtitle-font  font-bold">
+          <div className="hidden lg:flex space-x-4 xl:space-x-6 text-sm xl:text-base whitespace-nowrap items-center text-ink subtitle-font  font-bold">
             {primaryLinks}
 
             {user ? (
@@ -91,6 +92,7 @@ const Navbar = () => {
                   onClick={() => setProfileMenuOpen((open) => !open)}
                   className="relative shrink-0"
                   aria-label="Account menu"
+                  aria-expanded={profileMenuOpen}
                 >
                   <Avatar
                     src={biodata?.profileImage || user?.photoURL}
@@ -144,7 +146,7 @@ const Navbar = () => {
           </div>
 
           {/* Mobile Toggle */}
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <button
               onClick={toggleDrawer}
               className="text-gray-700 mr-2 text-2xl focus-visible:outline-2 focus-visible:outline-gold rounded-sm"

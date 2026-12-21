@@ -35,6 +35,11 @@ const BiodataDetails = lazy(() => import("../Components/BiodataDetails"));
 const CheckoutPage = lazy(() => import("../Pages/CheckoutPage"));
 import PrivateAdmin from "./PrivateAdmin";
 const Contact = lazy(() => import("../Pages/Contact"));
+const legalPage = (name) => lazy(() => import("../Pages/Legal/LegalPage").then((m) => ({ default: m[name] })));
+const PrivacyPolicyPage = legalPage("PrivacyPolicyPage");
+const TermsOfServicePage = legalPage("TermsOfServicePage");
+const SafetyGuidelinesPage = legalPage("SafetyGuidelinesPage");
+const NotFoundPage = lazy(() => import("../Pages/NotFoundPage"));
 const AboutPage = lazy(() => import("../Pages/AboutPage"));
 const SuccessStoryBlog = lazy(() => import("../Components/SuccessStoryBlog"));
 const SuccessStoryDetails = lazy(() => import("../Components/SuccessStoryDetails"));
@@ -47,6 +52,8 @@ const AdminPanelLayout = lazy(() => import("../Pages/AdminPanel/AdminPanelLayout
 const AdminStatsPage = lazy(() => import("../Pages/AdminPanel/AdminStatsPage"));
 const AdminProfilesPage = lazy(() => import("../Pages/AdminPanel/AdminProfilesPage"));
 const AdminAddProfilePage = lazy(() => import("../Pages/AdminPanel/AdminAddProfilePage"));
+const AdminEnquiriesPage = lazy(() => import("../Pages/AdminPanel/AdminEnquiriesPage"));
+const AdminUnusedPhotosPage = lazy(() => import("../Pages/AdminPanel/AdminUnusedPhotosPage"));
 const AdminEditProfilePage = lazy(() => import("../Pages/AdminPanel/AdminEditProfilePage"));
 
 
@@ -80,7 +87,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "/checkout/:bioId",
-        Component: CheckoutPage
+        element: <PrivateRoute><CheckoutPage /></PrivateRoute>
       },
       {
         path: "/contact",
@@ -97,8 +104,23 @@ export const router = createBrowserRouter([
       {
         path: "/success-story/:storyId",
         Component: SuccessStoryDetails
+      },
+      {
+        path: "/privacy-policy",
+        Component: PrivacyPolicyPage
+      },
+      {
+        path: "/terms-of-service",
+        Component: TermsOfServicePage
+      },
+      {
+        path: "/safety-guidelines",
+        Component: SafetyGuidelinesPage
+      },
+      {
+        path: "*",
+        Component: NotFoundPage
       }
-
     ],
   },
 
@@ -211,6 +233,14 @@ export const router = createBrowserRouter([
           {
             path: "profiles/:id/edit",
             element: <AdminEditProfilePage />,
+          },
+          {
+            path: "enquiries",
+            element: <AdminEnquiriesPage />,
+          },
+          {
+            path: "unused-photos",
+            element: <AdminUnusedPhotosPage />,
           },
         ],
       },

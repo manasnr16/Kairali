@@ -1,13 +1,14 @@
 
 import React from 'react';
 import { FaStar } from 'react-icons/fa';
-import { useDashboardStats } from '../Utils/Utils';
+import StoryPhoto from "./StoryPhoto";
+import { useSuccessStories } from '../Utils/Utils';
 
 import { Link } from 'react-router';
 import Loader from './Loader2';
 
 const SuccessStoryBlog = () => {
-    const { successStories, loading } = useDashboardStats();
+    const { data: successStories = [], isLoading: loading, isError } = useSuccessStories();
 
     if (loading) return <Loader />;
 
@@ -27,17 +28,20 @@ const SuccessStoryBlog = () => {
                     <img src="/flower.png" alt="flower" className="w-40 mx-auto mt-4" />
                 </div>
 
+                {sortedStories.length === 0 && (
+                    <p className={`text-center ${isError ? 'text-red-500' : 'text-gray-500'}`}>
+                        {isError
+                            ? 'We could not load the stories. Please try again later.'
+                            : 'No success stories have been shared yet.'}
+                    </p>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10">
                     {sortedStories.map((story) => (
                         <div
                             key={story._id}
                             className="bg-white rounded-2xl shadow hover:shadow-lg overflow-hidden transition-all duration-300"
                         >
-                            <img
-                                src={story.coupleImage}
-                                alt="Couple"
-                                className="w-full h-64 object-cover"
-                            />
+                            <StoryPhoto story={story} className="w-full h-64" />
                             <div className="p-6">
                                 <div className="flex items-center justify-between mb-2">
                                     <p className="text-sm text-gold-dark font-medium">
@@ -54,9 +58,11 @@ const SuccessStoryBlog = () => {
                                     {story.story}
                                 </p>
             
-                                <Link to={`/success-story/${story._id}`}>
-                                    <button className="bg-[#2B211C] text-white text-sm px-5 py-2 rounded hover:bg-[#5C1620] transition"
-                                    >Read Full Story</button>
+                                <Link
+                                    to={`/success-story/${story._id}`}
+                                    className="inline-block bg-[#2B211C] text-white text-sm px-5 py-2 rounded hover:bg-[#5C1620] transition"
+                                >
+                                    Read Full Story
                                 </Link>
                             </div>
                         </div>

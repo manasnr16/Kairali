@@ -55,11 +55,14 @@ export const DEFAULT_VALUES = {
   preferredMaritalStatus: "",
 };
 
-// Mirrors backend/routes/admin.js PUBLISH_REQUIRED — fields that only need
-// to be filled in before the admin hits "Publish Profile" (a draft doesn't
-// need any of these beyond biodataType/name/mobile/email, which stay plain
-// RHF `required` fields so they're enforced even while drafting).
+// Mirrors PUBLISH_REQUIRED in backend/utils/profileData.js. A draft only needs
+// biodataType/name/mobile/email, which are additionally plain RHF `required`
+// fields so they're enforced even while drafting.
 export const PUBLISH_REQUIRED_FIELDS = [
+  { field: "biodataType", label: "Biodata Type", section: "personal" },
+  { field: "name", label: "Full Name", section: "personal" },
+  { field: "mobile", label: "Mobile Number", section: "personal" },
+  { field: "email", label: "Contact Email", section: "personal" },
   { field: "dob", label: "Date of Birth", section: "personal" },
   { field: "height", label: "Height", section: "personal" },
   { field: "occupation", label: "Profession", section: "education" },
@@ -73,7 +76,9 @@ export const PUBLISH_REQUIRED_FIELDS = [
 
 export function computeAge(dob) {
   if (!dob) return "";
-  const birth = new Date(dob);
+  // "YYYY-MM-DD" alone is parsed as UTC, which shifts the birthday by a day in
+  // timezones behind UTC; adding a time makes it local.
+  const birth = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dob) ? `${dob}T00:00:00` : dob);
   if (Number.isNaN(birth.getTime()) || birth > new Date()) return "";
   const now = new Date();
   let age = now.getFullYear() - birth.getFullYear();
@@ -134,6 +139,25 @@ export function getPublishErrors(values) {
       label: "Preferred Age",
       section: "location",
       message: "Minimum preferred age cannot be greater than the maximum.",
+    });
+  }
+
+  const age = computeAge(values.dob);
+  if (age !== "" && age < 18) {
+    errors.push({
+      field: "dob",
+      label: "Date of Birth",
+      section: "personal",
+      message: "Members must be 18 or above.",
+    });
+  }
+
+  if (values.annualIncome && !values.incomeCurrency) {
+    errors.push({
+      field: "incomeCurrency",
+      label: "Income Currency",
+      section: "education",
+      message: "Please select the currency of the annual income.",
     });
   }
 
